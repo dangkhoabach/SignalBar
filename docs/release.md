@@ -42,8 +42,9 @@ Developer ID identity + `xcrun notarytool` step added back in.
 Prompts for the version (e.g. `2.0.1`; Enter keeps the current one), writes
 that exact string into both `CFBundleShortVersionString` and
 `CFBundleVersion` in `SignalBarApp/Info.plist`, then runs: `swift test` →
-app tests → ad-hoc-signed Release build → DMG → Sparkle-sign. Output lands in `release-output/<version>/`
-(gitignored): the `.dmg` and its `.sig` (the raw EdDSA signature, ready to
+app tests → ad-hoc-signed universal Release build → one copy per chip (`ditto --arch`) → a DMG and
+Sparkle signature for each. Output lands in `release-output/<version>/`
+(gitignored): a `.dmg` and its `.sig` per chip (`-AppleSilicon`, `-Intel`) (the raw EdDSA signature, ready to
 paste as-is).
 
 The version must be `MAJOR.MINOR.PATCH` and not lower than the current one
@@ -62,12 +63,12 @@ on the latest DMG.
 ## Uploading a release
 
 Not automated — go to **admin.dangkhoabach.vn → Apps → dkb-monitor →
-Republish**, tick macOS, and upload:
+Republish**, tick macOS (Apple Silicon) and macOS (Intel), then upload:
 
-| Form field | File |
-|---|---|
-| Installer file | `SignalBar-<version>.dmg` |
-| Sparkle signature (.sig) | `SignalBar-<version>.dmg.sig` (paste its contents) |
+| Platform | Installer file | Sparkle signature (.sig) |
+|---|---|---|
+| macOS (Apple Silicon) | `SignalBar-<version>-AppleSilicon.dmg` | `SignalBar-<version>-AppleSilicon.dmg.sig` |
+| macOS (Intel) | `SignalBar-<version>-Intel.dmg` | `SignalBar-<version>-Intel.dmg.sig` |
 
 Leave "Updater bundle"/"Signature (.sig)" (the Tauri-format fields) empty —
 those are for the retired Tauri build only. The admin panel writes
@@ -94,9 +95,9 @@ git push origin v<version>
 
 On github.com/dangkhoabach/SignalBar/releases/new pick that tag, title it
 `SignalBar <version>` and write the English release notes, then an Install paragraph
-(**Open Anyway** on first launch and **Check for Updates…** for an installed copy) and the
-DMG's SHA-256. Attach the same `SignalBar-<version>.dmg` that went to the admin panel, not a
-rebuild, and check that the SHA-256 GitHub shows for the asset matches. Older versions get
+(**Open Anyway** on first launch and **Check for Updates…** for an installed copy) and each
+DMG's SHA-256. Attach the same two DMGs (`SignalBar-<version>-AppleSilicon.dmg`, `SignalBar-<version>-Intel.dmg`) that went to the admin panel, not a
+rebuild, and check that the SHA-256 GitHub shows for each asset matches. Older versions get
 no GitHub release. Sparkle keeps reading the appcast on `updates.dangkhoabach.vn`; the
 GitHub release is for people who find the app through the repository.
 
