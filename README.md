@@ -1,5 +1,7 @@
 # SignalBar
 
+![Opening the menu bar panel to see which site is down, then its details](docs/screenshots/menubar-panel.webp)
+
 A native macOS menu bar app that watches your websites and servers: uptime, SSL and domain
 expiry, and remote Linux servers over SSH. Built to run all day in the background at near-zero
 idle cost.
