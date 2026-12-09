@@ -80,7 +80,7 @@ struct RemoteServerListView: View {
             navigationState.pendingDetailServerID = nil
         }
         .sheet(isPresented: $isPresentingBulkSheet) {
-            RemoteBulkActionSheet(servers: viewModel.servers)
+            RemoteBulkActionSheet(servers: viewModel.servers).environment(\.locale, AppLocale.selected.locale)
         }
         .onChange(of: navigationState.pendingNewServer, initial: true) { _, newValue in
             guard let newValue else { return }
@@ -89,13 +89,14 @@ struct RemoteServerListView: View {
             viewModel.isPresentingAddSheet = true
         }
         .sheet(isPresented: $viewModel.isPresentingAddSheet, onDismiss: { prefill = nil }) {
-            RemoteServerFormView(mode: .add, prefill: prefill, onSave: { viewModel.addServer($0) })
+            RemoteServerFormView(mode: .add, prefill: prefill, onSave: { viewModel.addServer($0) }).environment(\.locale, AppLocale.selected.locale)
         }
         .sheet(item: $viewModel.editingServer) { server in
             RemoteServerFormView(
                 mode: .edit(server),
                 onUpdate: { updated, newCredential in viewModel.updateServer(updated, newCredential: newCredential) }
             )
+            .environment(\.locale, AppLocale.selected.locale)
         }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },

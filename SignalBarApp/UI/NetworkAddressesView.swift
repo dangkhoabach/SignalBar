@@ -45,7 +45,7 @@ struct NetworkAddressesView: View {
             }
         }
         .onAppear { viewModel.start() }
-        .sheet(isPresented: $isAddingSubnet) { NetworkSubnetFormView(subnet: nil) }
+        .sheet(isPresented: $isAddingSubnet) { NetworkSubnetFormView(subnet: nil).environment(\.locale, AppLocale.selected.locale) }
         .networkAlerts(viewModel)
     }
 

@@ -48,10 +48,10 @@ struct NetworksView: View {
             navigationPath = NavigationPath([id])
             navigationState.pendingSourceID = nil
         }
-        .sheet(isPresented: $isAddingSubnet) { NetworkSubnetFormView(subnet: nil) }
-        .sheet(item: $editingSubnet) { NetworkSubnetFormView(subnet: $0) }
-        .sheet(item: $addingSourceKind) { NetworkSourceFormView(source: NetworkSource(kind: $0, name: "", port: Self.defaultPort($0))) }
-        .sheet(item: $editingSource) { NetworkSourceFormView(source: $0) }
+        .sheet(isPresented: $isAddingSubnet) { NetworkSubnetFormView(subnet: nil).environment(\.locale, AppLocale.selected.locale) }
+        .sheet(item: $editingSubnet) { NetworkSubnetFormView(subnet: $0).environment(\.locale, AppLocale.selected.locale) }
+        .sheet(item: $addingSourceKind) { NetworkSourceFormView(source: NetworkSource(kind: $0, name: "", port: Self.defaultPort($0))).environment(\.locale, AppLocale.selected.locale) }
+        .sheet(item: $editingSource) { NetworkSourceFormView(source: $0).environment(\.locale, AppLocale.selected.locale) }
         .networkAlerts(viewModel)
         .confirmationDialog(
             "Delete \(pendingDeleteSubnet?.name ?? "")?",
