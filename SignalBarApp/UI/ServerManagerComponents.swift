@@ -180,3 +180,25 @@ struct ServerEmptyState<Actions: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+/// SSH errors in the app's language. Core's messages are English only, and
+/// these are the ones every Server Manager screen can run into.
+enum ServerErrorText {
+    static func message(for error: any Error) -> String {
+        guard let error = error as? SSHCommandRunnerError else { return error.localizedDescription }
+        switch error {
+        case .authenticationFailed:
+            return AppLocale.string("The server refused the sign-in. Check the username and the private key or password stored for this server, and that the key is in that user's authorized_keys. Servers with OpenSSH 8.8 or later may refuse RSA keys; an Ed25519 key works everywhere.")
+        case .connectionFailed(let reason):
+            return AppLocale.string("Couldn't connect to the server (\(reason)). Check the host, port, and that the server is reachable, then try again.")
+        case .hostKeyMismatch:
+            return AppLocale.string("The server's SSH host key doesn't match the one recorded on your first connection. Refusing to connect — this can mean the server was reinstalled, or a man-in-the-middle attack.")
+        case .unsupportedPrivateKeyFormat(let type):
+            return AppLocale.string("Unsupported private key format (\(type)). Only Ed25519 and RSA OpenSSH keys are supported.")
+        case .timedOut(let seconds):
+            return AppLocale.string("The server stopped responding after \(seconds) seconds. The connection was closed — check the server's load and try again.")
+        case .commandFailed:
+            return error.localizedDescription
+        }
+    }
+}

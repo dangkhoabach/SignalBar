@@ -94,7 +94,7 @@ final class RemoteServerDetailViewModel {
             newServiceName = ""
             load(serverId: serverId)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ServerErrorText.message(for: error)
         }
     }
 
@@ -130,7 +130,7 @@ final class RemoteServerDetailViewModel {
                 let state = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
                 serviceStatuses[serviceName] = state.isEmpty ? "unknown" : state
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ServerErrorText.message(for: error)
             }
             if let id = server.id { load(serverId: id) }
         }
@@ -165,7 +165,7 @@ final class RemoteServerDetailViewModel {
                     errorMessage = "Command failed (exit \(result.exitCode)): \(result.stderr)"
                 }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ServerErrorText.message(for: error)
             }
             if let id = server.id { load(serverId: id) }
         }
@@ -189,7 +189,7 @@ final class RemoteServerDetailViewModel {
             newConfigPath = ""
             load(serverId: serverId)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ServerErrorText.message(for: error)
         }
     }
 
@@ -225,7 +225,7 @@ final class RemoteServerDetailViewModel {
                 isLoadingConfig = false
             } catch {
                 guard openConfigPath == path else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = ServerErrorText.message(for: error)
                 openConfigPath = nil
                 isLoadingConfig = false
             }
@@ -259,7 +259,7 @@ final class RemoteServerDetailViewModel {
                 try await executor.writeConfig(path: path, content: content, on: server)
                 if openConfigPath == path { savedConfigText = content }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ServerErrorText.message(for: error)
             }
             if let id = server.id { load(serverId: id) }
         }
@@ -280,7 +280,7 @@ final class RemoteServerDetailViewModel {
                 nginxTestOutput = result.stderr.isEmpty ? result.stdout : result.stderr
                 nginxTestPassed = result.succeeded
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ServerErrorText.message(for: error)
             }
             if let id = server.id { load(serverId: id) }
         }
@@ -308,7 +308,7 @@ final class RemoteServerDetailViewModel {
             newLogPath = ""
             load(serverId: serverId)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ServerErrorText.message(for: error)
         }
     }
 
@@ -375,7 +375,7 @@ final class RemoteServerDetailViewModel {
             } catch {
                 // Only the session itself failing lands here, and then
                 // nothing ran at all.
-                statsErrorMessage = error.localizedDescription
+                statsErrorMessage = ServerErrorText.message(for: error)
             }
             if let id = server.id { load(serverId: id) }
         }

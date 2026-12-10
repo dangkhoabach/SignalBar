@@ -22,6 +22,12 @@ public enum SSHCommandRunnerError: Error, Sendable, Equatable {
     /// NIO/Citadel error string — the retry itself is just re-tapping the
     /// same button (Test connection/Refresh), no dedicated retry UI needed.
     case connectionFailed(String)
+    /// The server was reached and answered, but turned down every way of
+    /// signing in that was offered: the username, key or password is wrong,
+    /// or the server won't accept that kind of key. Kept apart from
+    /// `connectionFailed` so the message points at the sign-in, not the
+    /// network.
+    case authenticationFailed
     /// An operation that had already connected ran past its deadline.
     /// `connectTimeout` only covers the handshake, so without this a server
     /// that accepts the connection and then stops responding mid-command left
@@ -40,6 +46,8 @@ extension SSHCommandRunnerError: LocalizedError {
             "Command failed (exit code \(exitCode))\(stderr.isEmpty ? "" : ": \(stderr)")"
         case .connectionFailed(let reason):
             "Couldn't connect to the server (\(reason)). Check the host, port, and that the server is reachable, then try again."
+        case .authenticationFailed:
+            "The server refused the sign-in. Check the username and the private key or password stored for this server, and that the key is in that user's authorized_keys. Servers with OpenSSH 8.8 or later may refuse RSA keys; an Ed25519 key works everywhere."
         case .timedOut(let seconds):
             "The server stopped responding after \(seconds) seconds. The connection was closed — check the server's load and try again."
         }
@@ -347,6 +355,8 @@ public enum SSHCommandRunner {
             // `TOFUHostKeyValidator` through the failed validation promise)
             // — has its own specific, already-clear message.
             throw error
+        } catch SSHClientError.allAuthenticationOptionsFailed {
+            throw SSHCommandRunnerError.authenticationFailed
         } catch {
             throw SSHCommandRunnerError.connectionFailed(String(describing: error))
         }

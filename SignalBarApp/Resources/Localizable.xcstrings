@@ -9855,6 +9855,56 @@
           }
         }
       }
+    },
+    "The server refused the sign-in. Check the username and the private key or password stored for this server, and that the key is in that user's authorized_keys. Servers with OpenSSH 8.8 or later may refuse RSA keys; an Ed25519 key works everywhere." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ từ chối đăng nhập. Hãy kiểm tra tên đăng nhập và khóa riêng hoặc mật khẩu đã lưu cho máy chủ này, và khóa đã có trong authorized_keys của user đó chưa. Máy chủ chạy OpenSSH 8.8 trở lên có thể từ chối khóa RSA; khóa Ed25519 thì dùng được ở mọi nơi."
+          }
+        }
+      }
+    },
+    "Couldn't connect to the server (%@). Check the host, port, and that the server is reachable, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không kết nối được tới máy chủ (%@). Hãy kiểm tra host, cổng và máy chủ có truy cập được không, rồi thử lại."
+          }
+        }
+      }
+    },
+    "The server's SSH host key doesn't match the one recorded on your first connection. Refusing to connect — this can mean the server was reinstalled, or a man-in-the-middle attack." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khóa host SSH của máy chủ không khớp với khóa đã ghi lại ở lần kết nối đầu tiên. Đã từ chối kết nối — có thể máy chủ đã được cài lại, hoặc đang có tấn công xen giữa (man-in-the-middle)."
+          }
+        }
+      }
+    },
+    "Unsupported private key format (%@). Only Ed25519 and RSA OpenSSH keys are supported." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Định dạng khóa riêng không được hỗ trợ (%@). Chỉ hỗ trợ khóa OpenSSH Ed25519 và RSA."
+          }
+        }
+      }
+    },
+    "The server stopped responding after %lld seconds. The connection was closed — check the server's load and try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ ngừng phản hồi sau %lld giây. Kết nối đã được đóng — hãy kiểm tra tải của máy chủ rồi thử lại."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

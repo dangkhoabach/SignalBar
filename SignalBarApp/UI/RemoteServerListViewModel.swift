@@ -95,7 +95,7 @@ final class RemoteServerListViewModel {
             let server = try repo.add(input)
             if let sudoPassword { try repo.setSudoPassword(sudoPassword, for: server) }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ServerErrorText.message(for: error)
         }
     }
 
@@ -111,7 +111,7 @@ final class RemoteServerListViewModel {
                 try? repo.deleteSudoPassword(for: server)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ServerErrorText.message(for: error)
         }
     }
 
@@ -135,7 +135,7 @@ final class RemoteServerListViewModel {
                 testResultMessages[id] = AppLocale.string("Connected as \(whoami)")
                 testPassedIds.insert(id)
             } catch {
-                testResultMessages[id] = error.localizedDescription
+                testResultMessages[id] = ServerErrorText.message(for: error)
             }
             testingServerIds.remove(id)
         }

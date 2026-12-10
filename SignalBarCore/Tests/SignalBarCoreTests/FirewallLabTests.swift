@@ -41,6 +41,16 @@ struct FirewallLabTests {
         try await nosudo.close()
     }
 
+    /// A refused sign-in says so, instead of reading like a network error.
+    @Test func refusedSignInIsReportedAsSuch() async throws {
+        await #expect(throws: SSHCommandRunnerError.authenticationFailed) {
+            _ = try await FirewallLab.connect("no-such-user")
+        }
+        await #expect(throws: SSHCommandRunnerError.authenticationFailed) {
+            _ = try await FirewallLab.connect("deploy", credential: .password("not-the-password"))
+        }
+    }
+
     @Test func readsAndChangesRules() async throws {
         try await FirewallLab.reset()
         let lab = try FirewallLab.makeManager()
@@ -200,10 +210,10 @@ enum FirewallLab {
         try String(contentsOfFile: environment["SIGNALBAR_FIREWALL_LAB_KEY"] ?? "", encoding: .utf8)
     }
 
-    static func connect(_ user: String) async throws -> SSHConnection {
+    static func connect(_ user: String, credential: SSHAuthCredential? = nil) async throws -> SSHConnection {
         try await SSHCommandRunner.connect(
             host: endpoint.host, port: endpoint.port, username: user,
-            credential: .privateKey(pem: try key(), passphrase: nil), pinnedHostKeyFingerprint: nil
+            credential: try credential ?? .privateKey(pem: key(), passphrase: nil), pinnedHostKeyFingerprint: nil
         )
     }
 

@@ -354,7 +354,7 @@ final class FirewallViewModel {
             case .needsNewerMacOS: return AppLocale.string("Sending a sudo password needs macOS 15 or later. Allow the commands without a password in sudoers instead.")
             }
         default:
-            return error.localizedDescription
+            return ServerErrorText.message(for: error)
         }
     }
 
