@@ -19,9 +19,12 @@ struct FirewallTabView: View {
 
     private func content(_ server: RemoteServer) -> some View {
         VStack(spacing: 0) {
-            header(server)
-            Divider()
             notices(server)
+            if let snapshot = viewModel.snapshot, snapshot.probe.hasUFW {
+                statusTiles(snapshot)
+                controlBar(server, snapshot: snapshot)
+                Divider()
+            }
             main(server)
         }
         .task(id: server.id) {
@@ -79,72 +82,129 @@ struct FirewallTabView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Status
 
-    private func header(_ server: RemoteServer) -> some View {
-        HStack(spacing: 12) {
-            if let snapshot = viewModel.snapshot, snapshot.probe.hasUFW {
-                FirewallStatusBadge(enabled: snapshot.probe.enabled)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Incoming: \(FirewallLabels.policy(snapshot.probe.defaultIncoming)) · Outgoing: \(FirewallLabels.policy(snapshot.probe.defaultOutgoing))")
-                        .font(.callout)
-                    Text("Rules: \(viewModel.rows.count) · IPv6 \(snapshot.probe.ipv6 ? AppLocale.string("on") : AppLocale.string("off")) · read \(snapshot.readAt, format: .relative(presentation: .named))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    /// Four answers at a glance: is the firewall on, does SSH from this Mac
+    /// still get in, what happens to traffic no rule mentions, and how much
+    /// there is below.
+    private func statusTiles(_ snapshot: FirewallSnapshot) -> some View {
+        let probe = snapshot.probe
+        let reachability = snapshot.reachability
+        let banned = snapshot.bans?.reduce(0) { $0 + $1.addresses.count }
+        return HStack(alignment: .top, spacing: 10) {
+            ServerSummaryTile(
+                title: "Firewall",
+                systemImage: probe.enabled ? "checkmark.shield" : "shield.slash",
+                value: Text(probe.enabled ? "Active" : "Inactive"),
+                tone: probe.enabled ? .good : .warning
+            ) {
+                if viewModel.canManage {
+                    Button(probe.enabled ? "Turn Off…" : "Turn On…") {
+                        viewModel.pendingToggle = .init(enable: !probe.enabled)
+                    }
+                    .controlSize(.small)
+                    .disabled(viewModel.isBusy)
+                } else {
+                    Text(probe.enabled ? "Rules below are enforced" : "Every port is reachable")
                 }
-            } else {
-                Text("Firewall").font(.headline)
             }
-            Spacer()
-            if viewModel.snapshot?.bans != nil {
-                Picker("", selection: $viewModel.section) {
+            ServerSummaryTile(
+                title: "SSH from This Mac",
+                systemImage: "lock.laptopcomputer",
+                value: Text(sshVerdictTitle(reachability.verdict)),
+                tone: sshVerdictTone(reachability.verdict)
+            ) {
+                sshVerdictFooter(snapshot, reachability: reachability)
+            }
+            ServerSummaryTile(
+                title: "Incoming by Default",
+                systemImage: "arrow.down.to.line",
+                value: Text(verbatim: FirewallLabels.policy(probe.defaultIncoming).localizedCapitalized),
+                tone: probe.defaultIncoming == "ACCEPT" ? .warning : .neutral
+            ) {
+                Text("Outgoing: \(FirewallLabels.policy(probe.defaultOutgoing)) · IPv6 \(probe.ipv6 ? AppLocale.string("on") : AppLocale.string("off"))")
+            }
+            ServerSummaryTile(
+                title: "Rules",
+                systemImage: "list.bullet.rectangle",
+                value: Text(verbatim: "\(viewModel.rows.count)")
+            ) {
+                if let banned {
+                    Text("Banned by fail2ban: \(banned)")
+                } else {
+                    Text("Read \(snapshot.readAt, format: .relative(presentation: .named))")
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+    }
+
+    private func sshVerdictTitle(_ verdict: FirewallVerdict) -> LocalizedStringKey {
+        switch verdict {
+        case .allowed: "Gets In"
+        case .blocked: "Blocked"
+        case .unknown: "Unknown"
+        }
+    }
+
+    private func sshVerdictTone(_ verdict: FirewallVerdict) -> StatusPill.Tone {
+        switch verdict {
+        case .allowed: .good
+        case .blocked: .bad
+        case .unknown: .warning
+        }
+    }
+
+    @ViewBuilder
+    private func sshVerdictFooter(_ snapshot: FirewallSnapshot, reachability: FirewallReachability.Result) -> some View {
+        if !snapshot.probe.enabled, reachability.verdict == .allowed {
+            Text("Nothing is filtered while the firewall is off")
+        } else if let number = viewModel.sshRowNumber {
+            Text("Through rule \(number), marked Your SSH")
+        } else if reachability.verdict == .unknown {
+            Text("The server didn't say where this Mac connects from")
+        } else if let address = viewModel.myAddress {
+            Text("From \(address), by the default policy")
+        } else {
+            Text("By the default policy")
+        }
+    }
+
+    /// Rules or bans, the search, and the tab's settings, in one row under
+    /// the tiles. Adding a rule and reading again sit in the toolbar.
+    private func controlBar(_ server: RemoteServer, snapshot: FirewallSnapshot) -> some View {
+        HStack(spacing: 10) {
+            if let bans = snapshot.bans {
+                Picker("Show", selection: $viewModel.section) {
                     Text("Rules").tag(FirewallViewModel.Section.rules)
-                    Text("Banned (\(viewModel.snapshot?.bans?.reduce(0) { $0 + $1.addresses.count } ?? 0))")
+                    Text("Banned (\(bans.reduce(0) { $0 + $1.addresses.count }))")
                         .tag(FirewallViewModel.Section.banned)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-            }
-            if viewModel.section == .rules, viewModel.snapshot?.probe.hasUFW == true {
-                NativeSearchField(text: $viewModel.searchText, placeholder: AppLocale.string("Search port, IP, comment"))
-                    .frame(width: 210)
-            }
-            if viewModel.canManage, viewModel.snapshot?.probe.hasUFW == true {
-                Button {
-                    viewModel.editor = .add
-                } label: {
-                    Label("Add Rule", systemImage: "plus")
-                }
-                .disabled(viewModel.isBusy)
-            }
-            if viewModel.isLoading {
-                ProgressView().controlSize(.small).frame(width: 28)
             } else {
-                Button {
-                    viewModel.refresh()
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .labelStyle(.iconOnly)
-                .help("Read the rules again")
-                .disabled(viewModel.isBusy)
+                Text("Rules").font(.headline)
             }
+            if viewModel.section == .rules || snapshot.bans == nil {
+                NativeSearchField(text: $viewModel.searchText, placeholder: AppLocale.string("Search port, IP, comment"))
+                    .frame(maxWidth: 260)
+            }
+            Spacer(minLength: 8)
+            Text("Read \(snapshot.readAt, format: .relative(presentation: .named))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             settingsMenu(server)
         }
         .padding(.horizontal)
-        .padding(.vertical, 10)
+        .padding(.bottom, 10)
     }
 
     private func settingsMenu(_ server: RemoteServer) -> some View {
         Menu {
-            if viewModel.canManage, let snapshot = viewModel.snapshot, snapshot.probe.hasUFW {
-                Button(snapshot.probe.enabled ? "Turn Off the Firewall…" : "Turn On the Firewall…") {
-                    viewModel.pendingToggle = .init(enable: !snapshot.probe.enabled)
-                }
-                .disabled(viewModel.isBusy)
-                Divider()
-            }
             Picker("Access", selection: Binding(
                 get: { server.firewallAccess },
                 set: { viewModel.setAccess($0, watch: server.firewallWatch) }
@@ -152,20 +212,20 @@ struct FirewallTabView: View {
                 Text("View Only").tag(FirewallAccess.read)
                 Text("View and Change").tag(FirewallAccess.manage)
             }
+            .pickerStyle(.inline)
+            Divider()
             Toggle("Alert on Changes Made Elsewhere", isOn: Binding(
                 get: { server.firewallWatch },
                 set: { viewModel.setAccess(server.firewallAccess, watch: $0) }
             ))
-            Divider()
             Button("Copy sudoers Line for Reading") { copy(FirewallCommand.sudoersReadLine(user: server.username)) }
             Divider()
             Button("Turn Off the Firewall Tab") { viewModel.setAccess(.off, watch: false) }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Label(server.firewallAccess == .manage ? "View and Change" : "View Only", systemImage: "slider.horizontal.3")
         }
-        .menuIndicator(.hidden)
         .fixedSize()
-        .help("Firewall tab settings")
+        .help("Who may change the rules here, alerts, and sudo")
     }
 
     // MARK: - Notices
@@ -232,7 +292,7 @@ struct FirewallTabView: View {
                 }
                 if !viewModel.canManage {
                     FirewallNotice(style: .info) {
-                        Text("View only. Choose View and Change in the menu to edit the rules.")
+                        Text("View only. Choose View and Change in the menu next to the search to edit the rules.")
                     }
                 }
             }
@@ -325,6 +385,10 @@ struct FirewallTabView: View {
                 Text(verbatim: FirewallLabels.families(row)).foregroundStyle(.secondary).lineLimit(1)
             }
             .width(min: 50, ideal: 90)
+            TableColumn("") { row in
+                rowActions(row)
+            }
+            .width(56)
         }
         .contextMenu(forSelectionType: Int.self) { ids in
             if ids.count == 1, let id = ids.first, let row = viewModel.row(number: id) {
@@ -354,6 +418,30 @@ struct FirewallTabView: View {
                     ContentUnavailableView.search(text: viewModel.searchText)
                 }
             }
+        }
+    }
+
+    /// Edit and delete on the row itself, not only in the context menu.
+    @ViewBuilder
+    private func rowActions(_ row: FirewallRuleRow) -> some View {
+        if viewModel.canManage, row.rule.isEditable {
+            HStack(spacing: 8) {
+                Button {
+                    viewModel.editor = .edit(row)
+                } label: {
+                    Label("Edit…", systemImage: "pencil")
+                }
+                .help("Edit this rule")
+                Button(role: .destructive) {
+                    viewModel.pendingDelete = row
+                } label: {
+                    Label("Delete…", systemImage: "trash")
+                }
+                .help("Delete this rule")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .disabled(viewModel.isBusy)
         }
     }
 
@@ -406,6 +494,39 @@ struct FirewallTabView: View {
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+// MARK: - Toolbar
+
+/// The Firewall tab's toolbar items: add a rule, read everything again.
+struct FirewallToolbarActions: View {
+    let viewModel: FirewallViewModel
+
+    var body: some View {
+        if let snapshot = viewModel.snapshot, snapshot.probe.hasUFW, viewModel.canManage {
+            Button {
+                viewModel.section = .rules
+                viewModel.editor = .add
+            } label: {
+                Label("Add Rule", systemImage: "plus")
+            }
+            .help("Open a port or block an address")
+            .disabled(viewModel.isBusy)
+        }
+        if viewModel.server?.firewallAccess ?? .off != .off {
+            Button {
+                viewModel.refresh()
+            } label: {
+                if viewModel.isLoading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+            }
+            .help("Read the rules and bans again")
+            .disabled(viewModel.isBusy)
+        }
     }
 }
 
@@ -605,19 +726,6 @@ struct FirewallActionBadge: View {
         case .reject: .orange
         case .limit: .blue
         }
-    }
-}
-
-private struct FirewallStatusBadge: View {
-    let enabled: Bool
-
-    var body: some View {
-        Label(enabled ? "Active" : "Inactive", systemImage: enabled ? "checkmark.shield.fill" : "shield.slash")
-            .font(.callout.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background((enabled ? Color.green : Color.secondary).opacity(0.15), in: Capsule())
-            .foregroundStyle(enabled ? Color.green : Color.secondary)
     }
 }
 

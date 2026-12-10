@@ -32,6 +32,10 @@ final class RemoteServerListViewModel {
     /// pattern as `OverviewViewModel.checkingIds`.
     var testingServerIds: Set<Int64> = []
     var testResultMessages: [Int64: String] = [:]
+    /// The servers whose last test connected, so the row colors its
+    /// result without reading the message's words.
+    var testPassedIds: Set<Int64> = []
+    var searchText = ""
 
     init(repo: RemoteServerRepository?) {
         self.repo = repo
@@ -71,7 +75,16 @@ final class RemoteServerListViewModel {
     /// renaming groups yet, so no `preferredOrder` is passed and the sections
     /// come out alphabetical with "Ungrouped" last.
     var groupedServers: [(group: String, items: [RemoteServer])] {
-        TagGrouping.groups(servers) { $0.groupTag }
+        TagGrouping.groups(filteredServers) { $0.groupTag }
+    }
+
+    /// Name, address, user or group containing the search text.
+    var filteredServers: [RemoteServer] {
+        let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !query.isEmpty else { return servers }
+        return servers.filter { server in
+            [server.name, server.host, server.username, server.groupTag ?? ""].contains { $0.lowercased().contains(query) }
+        }
     }
 
     // MARK: - CRUD
@@ -106,6 +119,7 @@ final class RemoteServerListViewModel {
         guard let repo else { return }
         try? repo.delete(id: id)
         testResultMessages.removeValue(forKey: id)
+        testPassedIds.remove(id)
     }
 
     // MARK: - Test connection
@@ -114,10 +128,12 @@ final class RemoteServerListViewModel {
         guard let connectionService, let id = server.id else { return }
         testingServerIds.insert(id)
         testResultMessages.removeValue(forKey: id)
+        testPassedIds.remove(id)
         Task {
             do {
                 let whoami = try await connectionService.testConnection(server)
-                testResultMessages[id] = "Connected as \(whoami)"
+                testResultMessages[id] = AppLocale.string("Connected as \(whoami)")
+                testPassedIds.insert(id)
             } catch {
                 testResultMessages[id] = error.localizedDescription
             }

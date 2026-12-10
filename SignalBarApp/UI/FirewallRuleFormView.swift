@@ -125,6 +125,12 @@ struct FirewallRuleFormView: View {
         NavigationStack {
             Form {
                 Section {
+                    summaryRow
+                    if editing == nil {
+                        presets
+                    }
+                }
+                Section("What happens") {
                     Picker("Action", selection: $action) {
                         Text("Allow").tag(FirewallRuleAction.allow)
                         Text("Limit").tag(FirewallRuleAction.limit)
@@ -176,8 +182,10 @@ struct FirewallRuleFormView: View {
                     }
                 }
                 Section {
-                    TextField("Comment", text: $comment, prompt: Text("Optional"))
-                    if editing == nil {
+                    TextField("Comment", text: $comment, prompt: Text("What it's for, shown in the list"))
+                }
+                if editing == nil {
+                    Section {
                         Picker("Position", selection: Binding(
                             get: { positionChosen ? positionKind : (action == .deny || action == .reject ? .top : .end) },
                             set: { positionKind = $0; positionChosen = true }
@@ -193,6 +201,11 @@ struct FirewallRuleFormView: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Order")
+                    } footer: {
+                        Text("The first rule that matches decides. Deny and Reject go to the top unless you choose otherwise.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 previewSection(result)
@@ -216,7 +229,80 @@ struct FirewallRuleFormView: View {
                 }
             }
         }
-        .frame(width: 520, height: 620)
+        .frame(width: 560, height: 680)
+    }
+
+    /// The rule as it reads in the list, updated while typing.
+    private var summaryRow: some View {
+        let current = spec
+        let target: String = switch current.target {
+        case .ports(let value):
+            value.isEmpty ? "…" : (current.proto == .any ? value : value + "/" + current.proto.rawValue)
+        case .app(let name): name.isEmpty ? "…" : name
+        case .any: current.proto == .any ? AppLocale.string("Any port") : AppLocale.string("Any port") + "/" + current.proto.rawValue
+        }
+        let source = current.source == "any" ? AppLocale.string("Anywhere") : (current.source.isEmpty ? "…" : current.source)
+        return HStack(spacing: 8) {
+            StatusPill(actionTitle, tone: actionTone)
+            Text(verbatim: target).font(.body.monospaced()).lineLimit(1)
+            Text("from").foregroundStyle(.secondary)
+            Text(verbatim: source).font(.body.monospaced()).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// One click for the ports most servers open.
+    private var presets: some View {
+        HStack(spacing: 6) {
+            Text("Common:").font(.caption).foregroundStyle(.secondary)
+            presetButton("SSH", ports: "22")
+            presetButton("HTTP", ports: "80")
+            presetButton("HTTPS", ports: "443")
+            presetButton("Web", ports: "80,443")
+            if !profiles.isEmpty {
+                Menu("App Profile") {
+                    ForEach(profiles, id: \.self) { name in
+                        Button(name) {
+                            targetKind = .app
+                            app = name
+                        }
+                    }
+                }
+                .fixedSize()
+            }
+            Spacer(minLength: 0)
+        }
+        .controlSize(.small)
+    }
+
+    private func presetButton(_ title: String, ports value: String) -> some View {
+        Button {
+            targetKind = .ports
+            ports = value
+            proto = .tcp
+        } label: {
+            Text(verbatim: title)
+        }
+        .help(Text(verbatim: value + "/tcp"))
+    }
+
+    private var actionTitle: LocalizedStringKey {
+        switch action {
+        case .allow: "Allow"
+        case .limit: "Limit"
+        case .deny: "Deny"
+        case .reject: "Reject"
+        }
+    }
+
+    private var actionTone: StatusPill.Tone {
+        switch action {
+        case .allow: .good
+        case .limit: .accent
+        case .deny: .bad
+        case .reject: .warning
+        }
     }
 
     private var protocolPicker: some View {
@@ -266,13 +352,13 @@ struct FirewallRuleFormView: View {
     private func previewContent(_ result: Result<FirewallChangePreview, FirewallError>?) -> some View {
         switch result {
         case .success(let preview):
-            Text(verbatim: preview.change.commands.map { "sudo " + FirewallViewModel.shortUFW($0) }.joined(separator: "\n"))
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
             if preview.narrowsSSH {
                 Label("SSH from this Mac will only get in through this address. If it changes, SignalBar can't reach the server any more.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(.orange)
             }
+            Text(verbatim: preview.change.commands.map { "sudo " + FirewallViewModel.shortUFW($0) }.joined(separator: "\n"))
+                .font(.callout.monospaced())
+                .textSelection(.enabled)
             if preview.needsSafetyNet {
                 Label {
                     Text(verbatim: FirewallLabels.safetyNetNote(hasSystemdRun: viewModel.snapshot?.probe.hasSystemdRun == true))
@@ -287,7 +373,7 @@ struct FirewallRuleFormView: View {
             }
         case .failure(let error):
             Label(FirewallViewModel.message(for: error), systemImage: "xmark.octagon.fill")
-                .font(.caption).foregroundStyle(.red)
+                .font(.callout).foregroundStyle(.red)
         case nil:
             EmptyView()
         }

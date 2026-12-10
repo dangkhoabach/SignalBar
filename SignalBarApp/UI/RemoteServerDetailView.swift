@@ -1,17 +1,22 @@
 import SignalBarCore
 import SwiftUI
 
-/// `DetailTab` is deliberately a segmented-tab enum (not a fixed 2-section
-/// layout) so the `.nginx`/`.logs`/`.stats` cases could be added without
-/// restructuring the view.
+/// The detail page's sections, picked from the segmented control in the
+/// toolbar.
 private enum DetailTab: String, CaseIterable, Identifiable {
-    case stats = "Stats"
-    case services = "Services"
-    case nginx = "Nginx"
-    case logs = "Logs"
-    case firewall = "Firewall"
-    case activityLog = "Activity Log"
+    case stats, services, nginx, logs, firewall, activityLog
     var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .stats: "Stats"
+        case .services: "Services"
+        case .nginx: "Nginx"
+        case .logs: "Logs"
+        case .firewall: "Firewall"
+        case .activityLog: "Activity"
+        }
+    }
 }
 
 struct RemoteServerDetailView: View {
@@ -22,46 +27,48 @@ struct RemoteServerDetailView: View {
     )
     @State private var selectedTab: DetailTab = .stats
     @State private var firewall = FirewallViewModel()
+    @State private var isEditingServer = false
+    @State private var logFilter = ""
 
     var body: some View {
         Group {
             if let server = viewModel.server {
-                Group {
-                    switch selectedTab {
-                    case .services:
-                        servicesTab(server)
-                    case .nginx:
-                        nginxTab(server)
-                    case .logs:
-                        logsTab(server)
-                    case .firewall:
-                        FirewallTabView(viewModel: firewall)
-                    case .stats:
-                        statsTab
-                    case .activityLog:
-                        activityLogTab
+                VStack(spacing: 0) {
+                    ServerDetailHeader(server: server, osName: viewModel.osInfo?.prettyName) {
+                        isEditingServer = true
                     }
+                    Divider()
+                    tabContent(server)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .navigationTitle(server.name)
-                // `.principal` (rather than embedding the Picker in the body,
-                // as before) is what gets a segmented control the native
-                // Liquid Glass toolbar pill on macOS 26+, matching the rest
-                // of the app's toolbar-hosted controls instead of a flat
-                // in-body segmented bar.
+                // `.principal` gets the segmented control the native toolbar
+                // pill (Liquid Glass on macOS 26+), like the app's other
+                // toolbar-hosted controls.
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        // The empty label still claims layout space without
-                        // `.labelsHidden()`, and the fixed 480pt width squeezed
-                        // the five segments unevenly.
                         Picker("", selection: $selectedTab) {
                             ForEach(DetailTab.allCases) { tab in
-                                Text(tab.rawValue).tag(tab)
+                                Text(tab.title).tag(tab)
                             }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
                         .fixedSize()
                     }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        tabActions
+                    }
+                }
+                .sheet(isPresented: $isEditingServer) {
+                    RemoteServerFormView(
+                        mode: .edit(server),
+                        onUpdate: { updated, newCredential, sudoPassword in
+                            RemoteServerListViewModel.shared.updateServer(updated, newCredential: newCredential, sudoPassword: sudoPassword)
+                            viewModel.load(serverId: serverId)
+                        }
+                    )
+                    .environment(\.locale, AppLocale.selected.locale)
                 }
             } else {
                 detailSkeleton
@@ -70,21 +77,15 @@ struct RemoteServerDetailView: View {
         .onAppear {
             viewModel.load(serverId: serverId)
             if let server = viewModel.server { firewall.show(server) }
-            // Stats is now the default tab (first tab the user sees), so
-            // this covers arriving on it directly — `onChange` below only
-            // fires on a later *switch* into the tab, not this initial
-            // state.
-            fetchStatsIfNeededOnFirstVisit(to: selectedTab)
+            fetchOnFirstVisit(to: selectedTab)
         }
         .onChange(of: viewModel.server) { _, server in
             if let server { firewall.show(server) }
         }
         .onChange(of: selectedTab) { _, newTab in
-            // Auto-fetch on first visit to the Stats tab, instead of making
-            // the user hit Refresh once just to see anything — subsequent
-            // visits still rely on the manual Refresh button (no auto-poll,
-            // by design).
-            fetchStatsIfNeededOnFirstVisit(to: newTab)
+            // Each tab reads on the first visit instead of waiting for a
+            // click on Refresh; later visits keep what was read.
+            fetchOnFirstVisit(to: newTab)
         }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
@@ -107,257 +108,373 @@ struct RemoteServerDetailView: View {
         }
     }
 
-    private func fetchStatsIfNeededOnFirstVisit(to tab: DetailTab) {
-        guard tab == .stats, viewModel.diskUsage == nil, viewModel.memoryUsage == nil, viewModel.uptime == nil else { return }
-        viewModel.refreshStats()
+    @ViewBuilder
+    private func tabContent(_ server: RemoteServer) -> some View {
+        switch selectedTab {
+        case .stats: statsTab
+        case .services: servicesTab
+        case .nginx: nginxTab
+        case .logs: logsTab
+        case .firewall: FirewallTabView(viewModel: firewall)
+        case .activityLog: activityLogTab
+        }
+    }
+
+    /// The current tab's own actions, in the toolbar where every tab puts
+    /// them. The Firewall tab adds its own.
+    @ViewBuilder
+    private var tabActions: some View {
+        switch selectedTab {
+        case .stats:
+            refreshButton(isRunning: viewModel.isRunning(RemoteServerDetailViewModel.statsKey), help: "Read CPU, memory, disk and uptime again") {
+                viewModel.refreshStats()
+            }
+        case .services:
+            refreshButton(isRunning: viewModel.runningKeys.contains { $0.hasPrefix("status:") }, help: "Check every service again") {
+                viewModel.refreshAllStatuses()
+            }
+            .disabled(viewModel.allowlistedServices.isEmpty)
+        case .logs:
+            refreshButton(isRunning: viewModel.selectedLogPath.map { viewModel.isRunning(RemoteAction.tailLog(path: $0, lines: viewModel.logLineCount).logName) } ?? false,
+                          help: "Read the last lines again") {
+                viewModel.refreshLog()
+            }
+            .disabled(viewModel.selectedLogPath == nil)
+        case .firewall:
+            FirewallToolbarActions(viewModel: firewall)
+        case .nginx, .activityLog:
+            EmptyView()
+        }
+    }
+
+    private func refreshButton(isRunning: Bool, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if isRunning {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+        }
+        .help(help)
+        .disabled(isRunning)
+    }
+
+    private func fetchOnFirstVisit(to tab: DetailTab) {
+        switch tab {
+        case .stats:
+            guard viewModel.diskUsage == nil, viewModel.memoryUsage == nil, viewModel.uptime == nil else { return }
+            viewModel.refreshStats()
+        case .services:
+            guard viewModel.serviceStatuses.isEmpty else { return }
+            viewModel.refreshAllStatuses()
+        case .nginx, .logs, .firewall, .activityLog:
+            break
+        }
     }
 
     // MARK: - Services tab
 
-    @ViewBuilder
-    private func servicesTab(_ server: RemoteServer) -> some View {
+    private var servicesTab: some View {
         List {
-            Section("Allowlisted services") {
-                if viewModel.allowlistedServices.isEmpty {
-                    Text("No services yet — add one below.")
-                        .foregroundStyle(.secondary)
-                }
+            Section {
                 ForEach(viewModel.allowlistedServices) { entry in
                     serviceRow(entry)
                 }
-            }
-            Section("Add service") {
-                HStack {
-                    TextField("Service name", text: $viewModel.newServiceName, prompt: Text("nginx"))
-                        .onSubmit { viewModel.addServiceToAllowlist() }
-                    Button("Add") { viewModel.addServiceToAllowlist() }
-                        .disabled(viewModel.newServiceName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+            } header: {
+                Text("systemd services SignalBar may start, stop and restart on this server")
             }
         }
         .listStyle(.inset)
+        .overlay {
+            if viewModel.allowlistedServices.isEmpty {
+                ServerEmptyState(
+                    title: "No Services",
+                    systemImage: "gearshape.2",
+                    description: "Add a systemd service below, such as nginx, to see whether it runs and to start, stop or restart it."
+                ) { EmptyView() }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            addBar(
+                placeholder: "nginx",
+                label: "Service name",
+                text: $viewModel.newServiceName,
+                add: viewModel.addServiceToAllowlist
+            )
+        }
+    }
+
+    private func serviceRow(_ entry: RemoteAllowlistEntry) -> some View {
+        let name = entry.value
+        let state = viewModel.serviceStatuses[name]
+        let isChecking = viewModel.isRunning("status:\(name)")
+        return HStack(spacing: 10) {
+            Image(systemName: "gearshape")
+                .foregroundStyle(.secondary)
+                .frame(width: 20)
+            Text(verbatim: name).font(.body.monospaced())
+            if isChecking {
+                ProgressView().controlSize(.small)
+            } else {
+                serviceStatePill(state)
+            }
+            Spacer()
+            switch state {
+            case "active":
+                Button("Restart") { viewModel.pendingAction = .serviceRestart(name: name) }
+                Button("Stop") { viewModel.pendingAction = .serviceStop(name: name) }
+            case nil:
+                Button("Check") { viewModel.refreshStatus(name) }
+                    .disabled(isChecking)
+            default:
+                Button("Start") { viewModel.pendingAction = .serviceStart(name: name) }
+            }
+            Button {
+                viewModel.removeServiceFromAllowlist(entry)
+            } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Remove from this list (the service itself is untouched)")
+        }
+        .padding(.vertical, 3)
+        .contextMenu {
+            Button("Check Status") { viewModel.refreshStatus(name) }
+            Divider()
+            Button("Start") { viewModel.pendingAction = .serviceStart(name: name) }
+            Button("Restart") { viewModel.pendingAction = .serviceRestart(name: name) }
+            Button("Stop") { viewModel.pendingAction = .serviceStop(name: name) }
+            Divider()
+            Button("Remove from List", role: .destructive) { viewModel.removeServiceFromAllowlist(entry) }
+        }
     }
 
     @ViewBuilder
-    private func serviceRow(_ entry: RemoteAllowlistEntry) -> some View {
-        let name = entry.value
-        let statusKey = "status:\(name)"
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.body.monospaced())
-                if let status = viewModel.serviceStatuses[name] {
-                    Text(status)
-                        .font(.caption)
-                        .foregroundStyle(status == "active" ? .green : .secondary)
-                } else {
-                    Text("Unknown — tap Refresh")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if viewModel.isRunning(statusKey) {
-                ProgressView().controlSize(.small)
-            } else {
-                Button("Refresh") { viewModel.refreshStatus(name) }
-                    .buttonStyle(.borderless)
-            }
-            Menu {
-                Button("Start") { viewModel.pendingAction = .serviceStart(name: name) }
-                Button("Stop", role: .destructive) { viewModel.pendingAction = .serviceStop(name: name) }
-                Button("Restart") { viewModel.pendingAction = .serviceRestart(name: name) }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .frame(width: 24)
+    private func serviceStatePill(_ state: String?) -> some View {
+        switch state {
+        case "active": StatusPill("Running", systemImage: "circle.fill", tone: .good)
+        case "inactive": StatusPill("Stopped", systemImage: "stop.circle", tone: .neutral)
+        case "failed": StatusPill("Failed", systemImage: "exclamationmark.triangle.fill", tone: .bad)
+        case "activating", "reloading", "deactivating": StatusPill(verbatim: state ?? "", systemImage: "hourglass", tone: .warning)
+        case nil: StatusPill("Not checked", tone: .neutral)
+        case let other?: StatusPill(verbatim: other, tone: .neutral)
         }
-        .swipeActions {
-            Button("Remove", role: .destructive) { viewModel.removeServiceFromAllowlist(entry) }
+    }
+
+    /// A text field and an Add button pinned under a list.
+    private func addBar(placeholder: String, label: LocalizedStringKey, text: Binding<String>, add: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                TextField(label, text: text, prompt: Text(verbatim: placeholder))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .onSubmit(add)
+                Button("Add", systemImage: "plus", action: add)
+                    .disabled(text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(10)
         }
+        .background(.bar)
     }
 
     // MARK: - Nginx tab
 
-    @ViewBuilder
-    private func nginxTab(_ server: RemoteServer) -> some View {
-        HStack(spacing: 0) {
-            List {
-                Section("Config files") {
-                    if viewModel.allowlistedConfigPaths.isEmpty {
-                        Text("No paths yet — add one below.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(viewModel.allowlistedConfigPaths) { entry in
-                        Text(entry.value)
-                            .font(.caption.monospaced())
+    private var nginxTab: some View {
+        HSplitView {
+            pathList(
+                title: "Config files",
+                entries: viewModel.allowlistedConfigPaths,
+                selection: viewModel.openConfigPath,
+                select: { viewModel.openConfig($0) },
+                remove: { viewModel.removeConfigPathFromAllowlist($0) },
+                newPath: $viewModel.newConfigPath,
+                placeholder: "/etc/nginx/sites-available/default",
+                add: viewModel.addConfigPathToAllowlist
+            )
+            configEditor
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// The allowlisted paths of the Nginx and Logs tabs: a native selection
+    /// list, with the field that adds a path under it.
+    private func pathList(
+        title: LocalizedStringKey,
+        entries: [RemoteAllowlistEntry],
+        selection: String?,
+        select: @escaping (String) -> Void,
+        remove: @escaping (RemoteAllowlistEntry) -> Void,
+        newPath: Binding<String>,
+        placeholder: String,
+        add: @escaping () -> Void
+    ) -> some View {
+        List(selection: Binding(get: { selection }, set: { if let path = $0, path != selection { select(path) } })) {
+            Section(title) {
+                ForEach(entries) { entry in
+                    Label {
+                        Text(verbatim: entry.value)
+                            .font(.callout.monospaced())
                             .lineLimit(1)
                             .truncationMode(.head)
-                            .foregroundStyle(entry.value == viewModel.openConfigPath ? Color.accentColor : .primary)
-                            .contentShape(Rectangle())
-                            .onTapGesture { viewModel.openConfig(entry.value) }
-                            .swipeActions {
-                                Button("Remove", role: .destructive) { viewModel.removeConfigPathFromAllowlist(entry) }
-                            }
+                    } icon: {
+                        Image(systemName: "doc.text")
+                    }
+                    .help(entry.value)
+                    .tag(entry.value)
+                    .contextMenu {
+                        Button("Remove from List", role: .destructive) { remove(entry) }
                     }
                 }
-                Section("Add path") {
-                    TextField("Path", text: $viewModel.newConfigPath, prompt: Text("/etc/nginx/sites-available/default"))
-                        .font(.caption)
-                        .onSubmit { viewModel.addConfigPathToAllowlist() }
-                    Button("Add") { viewModel.addConfigPathToAllowlist() }
-                        .disabled(viewModel.newConfigPath.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
             }
-            .listStyle(.inset)
-            .frame(width: 240)
-
-            Divider()
-
-            configEditor
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .listStyle(.sidebar)
+        .overlay {
+            if entries.isEmpty {
+                Text("No paths yet. Add one below.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            addBar(placeholder: placeholder, label: "Path", text: newPath, add: add)
+        }
+        .frame(minWidth: 220, idealWidth: 260, maxWidth: 360)
     }
 
     @ViewBuilder
     private var configEditor: some View {
         if let path = viewModel.openConfigPath {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(verbatim: path).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    if viewModel.hasUnsavedConfig {
+                        StatusPill("Edited", systemImage: "pencil", tone: .warning)
+                    }
                     Spacer()
-                    Button("Test config") { viewModel.runNginxTest() }
-                        .disabled(viewModel.isRunning(RemoteAction.nginxTest.logName))
-                    // Also gated on `isLoadingConfig` — without it, saving
-                    // while the editor is still mid-fetch would overwrite
-                    // the real file with the empty/stale placeholder text
-                    // `configEditorText` holds until the read completes.
-                    Button("Save") { viewModel.saveConfig() }
-                        .disabled(viewModel.isLoadingConfig || viewModel.isRunning("writeFile(\(path))"))
-                    Button("Reload nginx") { viewModel.requestReload() }
-                        .disabled(viewModel.nginxTestPassed != true)
-                        .help(
-                            viewModel.nginxTestPassed == true
-                                ? "Apply this config now"
-                                : "Run \"Test config\" successfully first"
-                        )
+                    // Left to right in the order they are used.
+                    Button("Save", systemImage: "square.and.arrow.down") { viewModel.saveConfig() }
+                        .disabled(viewModel.isLoadingConfig || !viewModel.hasUnsavedConfig || viewModel.isRunning("writeFile(\(path))"))
+                        .keyboardShortcut("s", modifiers: .command)
+                    Button("Test", systemImage: "checkmark.seal") { viewModel.runNginxTest() }
+                        .disabled(viewModel.hasUnsavedConfig || viewModel.isRunning(RemoteAction.nginxTest.logName))
+                        .help(viewModel.hasUnsavedConfig ? "Save first: nginx tests the file on the server" : "Check the saved configuration with nginx -t")
+                    Button("Reload", systemImage: "arrow.clockwise") { viewModel.requestReload() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.nginxTestPassed != true || viewModel.hasUnsavedConfig)
+                        .help(viewModel.nginxTestPassed == true ? "Apply this configuration now" : "Run Test successfully first")
                 }
-                .padding(8)
+                .padding(10)
+                Text("Save, then Test, then Reload: nginx reloads only a configuration that passed its test.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+                Divider()
 
                 if viewModel.isLoadingConfig {
                     configSkeleton
                 } else {
                     TextEditor(text: $viewModel.configEditorText)
                         .font(.system(.body, design: .monospaced))
+                        .scrollContentBackground(.hidden)
                         .padding(4)
                 }
 
                 if let output = viewModel.nginxTestOutput {
                     Divider()
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: viewModel.nginxTestPassed == true ? "checkmark.circle" : "xmark.circle")
+                        Image(systemName: viewModel.nginxTestPassed == true ? "checkmark.circle.fill" : "xmark.octagon.fill")
                             .foregroundStyle(viewModel.nginxTestPassed == true ? .green : .red)
                         Text(output)
                             .font(.caption.monospaced())
                             .textSelection(.enabled)
                     }
-                    .padding(8)
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background((viewModel.nginxTestPassed == true ? Color.green : Color.red).opacity(0.06))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ContentUnavailableView(
-                "Select a Config File",
+            ServerEmptyState(
+                title: "Select a Config File",
                 systemImage: "doc.text",
-                description: Text("Pick a path on the left to view and edit it.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                description: "Pick a file on the left to view and edit it."
+            ) { EmptyView() }
         }
     }
 
     // MARK: - Logs tab
 
-    @ViewBuilder
-    private func logsTab(_ server: RemoteServer) -> some View {
-        HStack(spacing: 0) {
-            List {
-                Section("Log files") {
-                    if viewModel.allowlistedLogPaths.isEmpty {
-                        Text("No paths yet — add one below.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(viewModel.allowlistedLogPaths) { entry in
-                        Text(entry.value)
-                            .font(.caption.monospaced())
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                            .foregroundStyle(entry.value == viewModel.selectedLogPath ? Color.accentColor : .primary)
-                            .contentShape(Rectangle())
-                            .onTapGesture { viewModel.selectLogPath(entry.value) }
-                            .swipeActions {
-                                Button("Remove", role: .destructive) { viewModel.removeLogPathFromAllowlist(entry) }
-                            }
-                    }
-                }
-                Section("Add path") {
-                    TextField("Path", text: $viewModel.newLogPath, prompt: Text("/var/log/nginx/error.log"))
-                        .font(.caption)
-                        .onSubmit { viewModel.addLogPathToAllowlist() }
-                    Button("Add") { viewModel.addLogPathToAllowlist() }
-                        .disabled(viewModel.newLogPath.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .listStyle(.inset)
-            .frame(width: 240)
-
-            Divider()
-
+    private var logsTab: some View {
+        HSplitView {
+            pathList(
+                title: "Log files",
+                entries: viewModel.allowlistedLogPaths,
+                selection: viewModel.selectedLogPath,
+                select: { viewModel.selectLogPath($0) },
+                remove: { viewModel.removeLogPathFromAllowlist($0) },
+                newPath: $viewModel.newLogPath,
+                placeholder: "/var/log/nginx/error.log",
+                add: viewModel.addLogPathToAllowlist
+            )
             logViewer
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var filteredLog: String {
+        let filter = logFilter.trimmingCharacters(in: .whitespaces)
+        guard !filter.isEmpty else { return viewModel.logOutput }
+        return viewModel.logOutput.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { $0.localizedCaseInsensitiveContains(filter) }
+            .joined(separator: "\n")
     }
 
     @ViewBuilder
     private var logViewer: some View {
         if let path = viewModel.selectedLogPath {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Text(verbatim: path).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                     Spacer()
+                    TextField("Filter", text: $logFilter, prompt: Text("Show lines containing…"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .frame(maxWidth: 200)
                     Picker("Lines", selection: $viewModel.logLineCount) {
-                        Text("50").tag(50)
-                        Text("100").tag(100)
-                        Text("500").tag(500)
+                        Text(verbatim: "50").tag(50)
+                        Text(verbatim: "100").tag(100)
+                        Text(verbatim: "500").tag(500)
                     }
-                    .frame(width: 100)
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .help("How many of the last lines to read")
                     .onChange(of: viewModel.logLineCount) { _, _ in viewModel.refreshLog() }
-                    if viewModel.isRunning(RemoteAction.tailLog(path: path, lines: viewModel.logLineCount).logName) {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button("Refresh") { viewModel.refreshLog() }
-                    }
                 }
-                .padding(8)
+                .padding(10)
                 Divider()
-                ScrollView {
-                    Text(viewModel.logOutput.isEmpty ? "No output yet." : viewModel.logOutput)
-                        .font(.caption.monospaced())
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(viewModel.logOutput.isEmpty ? AppLocale.string("No output yet.") : filteredLog)
+                            .font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    // A log is read from its end: show the newest lines.
+                    .onChange(of: viewModel.logOutput) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ContentUnavailableView(
-                "Select a Log File",
+            ServerEmptyState(
+                title: "Select a Log File",
                 systemImage: "doc.plaintext",
-                description: Text("Pick a path on the left to tail its last lines.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                description: "Pick a file on the left to read its last lines."
+            ) { EmptyView() }
         }
     }
 
@@ -365,33 +482,18 @@ struct RemoteServerDetailView: View {
 
     /// Card layout ported from `SystemView`'s own cards (`GroupBox` +
     /// `Label` header + trailing value + `StatBar`) so the local-machine and
-    /// remote-server stats pages read as the same design language instead of
-    /// two unrelated styles.
+    /// remote-server stats pages read as the same design language.
     private var statsTab: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Resource Stats").font(.headline)
-                        if let osInfo = viewModel.osInfo {
-                            Text([osInfo.prettyName, osInfo.kernel].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    if viewModel.isRunning(RemoteServerDetailViewModel.statsKey) {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button("Refresh") { viewModel.refreshStats() }
-                    }
-                }
-                Text("Numbers are a snapshot from the last refresh — tap Refresh to update them.")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("A snapshot from the last refresh. Refresh in the toolbar reads it again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
                 if let error = viewModel.statsErrorMessage {
-                    Text(error).font(.caption).foregroundStyle(.red)
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
 
                 if statsLoaded {
@@ -399,11 +501,13 @@ struct RemoteServerDetailView: View {
                 } else if viewModel.isRunning(RemoteServerDetailViewModel.statsKey) {
                     statsGrid.redacted(reason: .placeholder)
                 } else {
-                    ContentUnavailableView(
-                        "No Stats Yet",
+                    ServerEmptyState(
+                        title: "No Stats Yet",
                         systemImage: "gauge",
-                        description: Text("Tap Refresh to fetch CPU, disk, memory, and uptime.")
-                    )
+                        description: "Read CPU, disk, memory and uptime from the server."
+                    ) {
+                        Button("Read Now") { viewModel.refreshStats() }
+                    }
                 }
             }
             .padding()
@@ -493,6 +597,7 @@ struct RemoteServerDetailView: View {
             if let uptime = viewModel.uptime, !uptime.loadAverages.isEmpty {
                 Text(uptime.loadAverages.map { String(format: "%.2f", $0) }.joined(separator: "  ·  "))
                     .font(.title3.monospacedDigit())
+                Text("1, 5 and 15 minutes").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("—").font(.title3.monospacedDigit()).foregroundStyle(.secondary)
             }
@@ -546,24 +651,31 @@ struct RemoteServerDetailView: View {
     // MARK: - Activity log tab
 
     private var activityLogTab: some View {
-        List(viewModel.commandLog) { entry in
-            activityLogRow(entry)
-                .listRowSeparator(.hidden)
-                .padding(.vertical, 4)
+        List {
+            Section {
+                ForEach(viewModel.commandLog) { entry in
+                    activityLogRow(entry)
+                        .listRowSeparator(.hidden)
+                        .padding(.vertical, 4)
+                }
+            } header: {
+                Text("Everything SignalBar ran on this server, newest first")
+            }
         }
         .listStyle(.inset)
         .overlay {
             if viewModel.commandLog.isEmpty {
-                ContentUnavailableView("No Activity Yet", systemImage: "clock")
+                ServerEmptyState(
+                    title: "No Activity Yet",
+                    systemImage: "clock",
+                    description: "Every action SignalBar runs on this server is listed here."
+                ) { EmptyView() }
             }
         }
     }
 
-    /// Card-style row (icon + colored status pill + excerpt in its own
-    /// shaded block) replacing the old plain-text three-line layout, which
-    /// buried the pass/fail signal in a small inline icon and ran the
-    /// excerpt directly against the row background — hard to scan when
-    /// several entries in a row failed.
+    /// Card-style row (icon + status + excerpt in its own shaded block) so
+    /// the pass/fail signal stands out when several entries in a row failed.
     private func activityLogRow(_ entry: RemoteCommandLogEntry) -> some View {
         let succeeded = entry.exitCode == 0
         return HStack(alignment: .top, spacing: 10) {
@@ -575,10 +687,13 @@ struct RemoteServerDetailView: View {
                 HStack {
                     Text(entry.action)
                         .font(.body.monospaced().weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     Spacer()
-                    Text(entry.executedAt, style: .relative)
+                    Text(entry.executedAt, format: .relative(presentation: .named))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .help(entry.executedAt.formatted(date: .abbreviated, time: .standard))
                 }
                 if let excerpt = entry.outputExcerpt, !excerpt.isEmpty {
                     Text(excerpt)
@@ -596,10 +711,7 @@ struct RemoteServerDetailView: View {
 
     // MARK: - Skeletons
 
-    /// Shown while `RemoteServerDetailViewModel.load(serverId:)`'s
-    /// synchronous DB read is in flight (near-instant in practice, but a
-    /// shaped skeleton still reads better than a bare spinner) — mirrors
-    /// `TargetDetailView`'s skeleton pattern.
+    /// Shown while `load(serverId:)`'s synchronous DB read is in flight.
     private var detailSkeleton: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 1) // keeps the toolbar picker's space stable
@@ -619,9 +731,7 @@ struct RemoteServerDetailView: View {
         .redacted(reason: .placeholder)
     }
 
-    /// Placeholder lines shown while a config file is being fetched over
-    /// SFTP, in place of a plain centered spinner — varied widths read more
-    /// like "text is coming" than a uniform block would.
+    /// Placeholder lines while a config file is fetched over SFTP.
     private var configSkeleton: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(0..<12, id: \.self) { index in
@@ -636,9 +746,7 @@ struct RemoteServerDetailView: View {
     }
 }
 
-/// Thin horizontal progress bar — copy of `SystemView`'s private `StatBar`
-/// (file-scoped there, so it can't be reused directly) kept intentionally
-/// tiny rather than promoted to a shared file for one more caller.
+/// Thin horizontal progress bar — copy of `SystemView`'s private `StatBar`.
 private struct StatBar: View {
     let percent: Double
     let color: Color

@@ -1,4 +1,5 @@
 import SignalBarCore
+import UniformTypeIdentifiers
 import SwiftUI
 
 /// Add/edit sheet for a `RemoteServer`. A private key is
@@ -30,6 +31,8 @@ struct RemoteServerFormView: View {
     @State private var password: String = ""
     @State private var sudoMode: RemoteSudoMode
     @State private var sudoPassword: String = ""
+    @State private var isChoosingKeyFile = false
+    @State private var keyFileError: String?
 
     /// `prefill` starts an Add sheet with a name and host, as a Network
     /// device's "Add to Server Manager" does.
@@ -97,50 +100,41 @@ struct RemoteServerFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Server") {
-                    TextField("Name", text: $name)
-                    TextField("Host", text: $host, prompt: Text("1.2.3.4 or example.com"))
-                    TextField("Port", text: $portText)
-                    TextField("Username", text: $username, prompt: Text("root"))
-                    TextField("Group (optional)", text: $groupTag)
+                Section {
+                    TextField("Name", text: $name, prompt: Text("Web server"))
+                    LabeledContent("Address") {
+                        HStack(spacing: 6) {
+                            TextField("Host", text: $host, prompt: Text("203.0.113.10 or server.example.com"))
+                                .labelsHidden()
+                            Text(verbatim: ":").foregroundStyle(.secondary)
+                            TextField("Port", text: $portText, prompt: Text(verbatim: "22"))
+                                .labelsHidden()
+                                .frame(width: 64)
+                        }
+                    }
+                    TextField("Username", text: $username, prompt: Text(verbatim: "root"))
+                    TextField("Group", text: $groupTag, prompt: Text("Optional, e.g. Production"))
+                } header: {
+                    Text("Server")
+                } footer: {
+                    if !portText.isEmpty, port == nil {
+                        Label("The port is a number from 1 to 65535.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 }
-                Section("Monitoring") {
+                authenticationSection
+                sudoSection
+                Section {
                     Toggle("Watch CPU, RAM and disk", isOn: $monitoringEnabled)
+                } header: {
+                    Text("Monitoring")
+                } footer: {
                     // Off by default and per server on purpose: a server was
                     // added here to be managed by hand, and putting it on a
                     // timer means a scheduled SSH connection every few
                     // minutes. That is worth opting into rather than
                     // inheriting from a global setting.
                     Text("Connects every few minutes to read this server's usage, and alerts when it crosses the thresholds in Settings. Leave off to only reach this server when you ask.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Authentication") {
-                    Picker("Method", selection: $authMethod) {
-                        Text("Private key (recommended)").tag(RemoteAuthMethod.privateKey)
-                        Text("Password").tag(RemoteAuthMethod.password)
-                    }
-                    .pickerStyle(.segmented)
-
-                    if isEditing {
-                        Text("Leave blank to keep the credential already stored in Keychain.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    switch authMethod {
-                    case .privateKey:
-                        TextEditor(text: $privateKeyPEM)
-                            .font(.system(.caption, design: .monospaced))
-                            .frame(height: 100)
-                        SecureField("Passphrase (optional)", text: $passphrase)
-                    case .password:
-                        SecureField("Password", text: $password)
-                    }
-                }
-                sudoSection
-                Section {
-                    Text("The credential is stored in Keychain (unlocked-device-only, never synced to iCloud) — never in the app's database.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -164,15 +158,90 @@ struct RemoteServerFormView: View {
                         .disabled(!isValid)
                 }
             }
+            .fileImporter(isPresented: $isChoosingKeyFile, allowedContentTypes: [.item]) { result in
+                loadKeyFile(result)
+            }
         }
-        .frame(width: 460, height: 560)
+        .frame(width: 500, height: 620)
+    }
+
+    private var authenticationSection: some View {
+        Section {
+            Picker("Sign in with", selection: $authMethod) {
+                Text("Private key (recommended)").tag(RemoteAuthMethod.privateKey)
+                Text("Password").tag(RemoteAuthMethod.password)
+            }
+            .pickerStyle(.segmented)
+
+            switch authMethod {
+            case .privateKey:
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Private key")
+                        Spacer()
+                        Button("Choose Key File…", systemImage: "folder") { isChoosingKeyFile = true }
+                            .controlSize(.small)
+                    }
+                    TextEditor(text: $privateKeyPEM)
+                        .font(.system(.caption, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(4)
+                        .frame(height: 96)
+                        .background(.background, in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(alignment: .topLeading) {
+                            if privateKeyPEM.isEmpty {
+                                Text(isEditing
+                                     ? "Leave empty to keep the stored key, or paste a new one"
+                                     : "Paste the key, starting with -----BEGIN … PRIVATE KEY-----")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)
+                        }
+                    if let keyFileError {
+                        Text(verbatim: keyFileError).font(.caption).foregroundStyle(.red)
+                    }
+                }
+                SecureField("Passphrase", text: $passphrase, prompt: Text("Only if the key has one"))
+            case .password:
+                SecureField("Password", text: $password, prompt: isEditing ? Text("Leave empty to keep the stored one") : nil)
+            }
+        } header: {
+            Text("Sign-in")
+        } footer: {
+            Text("Stored in Keychain on this Mac only (never synced to iCloud), never in the app's database.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Reads a key file the user picked into the editor. The app isn't
+    /// sandboxed, so the file is read directly.
+    private func loadKeyFile(_ result: Result<URL, Error>) {
+        keyFileError = nil
+        do {
+            let url = try result.get()
+            let text = try String(contentsOf: url, encoding: .utf8)
+            guard text.contains("PRIVATE KEY") else {
+                keyFileError = AppLocale.string("That file isn't a private key. Pick the file without .pub, e.g. id_ed25519.")
+                return
+            }
+            privateKeyPEM = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            keyFileError = error.localizedDescription
+        }
     }
 
     /// How SignalBar runs `sudo` on this server: for the Firewall tab and
     /// for the service and nginx actions.
     private var sudoSection: some View {
         Section {
-            Picker("sudo", selection: $sudoMode) {
+            Picker("When sudo runs", selection: $sudoMode) {
                 Text("No password needed").tag(RemoteSudoMode.passwordless)
                 Text("Asks for a password").tag(RemoteSudoMode.password)
             }
@@ -182,7 +251,7 @@ struct RemoteServerFormView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .password:
-                SecureField("sudo password", text: $sudoPassword)
+                SecureField("sudo password", text: $sudoPassword, prompt: isEditing ? Text("Leave empty to keep the stored one") : nil)
                 Text(isEditing
                      ? "Leave blank to keep the stored one. It's kept in Keychain and sent to sudo only when sudo asks for it, never on a command line."
                      : "Kept in Keychain and sent to sudo only when sudo asks for it, never on a command line.")
@@ -196,6 +265,10 @@ struct RemoteServerFormView: View {
             }
         } header: {
             Text("sudo")
+        } footer: {
+            Text("Used by the Firewall tab and by service and nginx actions.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 

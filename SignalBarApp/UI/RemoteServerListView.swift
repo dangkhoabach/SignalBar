@@ -12,11 +12,16 @@ struct RemoteServerListView: View {
         NavigationStack(path: $navigationPath) {
             Group {
                 if viewModel.servers.isEmpty {
-                    ContentUnavailableView(
-                        "No Servers",
+                    ServerEmptyState(
+                        title: "No Servers",
                         systemImage: "server.rack",
-                        description: Text("Add a server to manage nginx, systemd services, logs, and stats over SSH.")
-                    )
+                        description: "Add a server to manage nginx, systemd services, logs, the firewall and stats over SSH."
+                    ) {
+                        Button("Add Server…") { viewModel.isPresentingAddSheet = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if viewModel.groupedServers.isEmpty {
+                    ContentUnavailableView.search(text: viewModel.searchText)
                 } else {
                     List {
                         ForEach(viewModel.groupedServers, id: \.group) { entry in
@@ -26,6 +31,7 @@ struct RemoteServerListView: View {
                                         server: server,
                                         isTesting: server.id.map { viewModel.testingServerIds.contains($0) } ?? false,
                                         resultMessage: server.id.flatMap { viewModel.testResultMessages[$0] },
+                                        testPassed: server.id.map { viewModel.testPassedIds.contains($0) } ?? false,
                                         onOpenDetail: { if let id = server.id { navigationPath.append(id) } },
                                         onTest: { viewModel.testConnection(server) },
                                         onEdit: { viewModel.editingServer = server },
@@ -53,12 +59,14 @@ struct RemoteServerListView: View {
                     } label: {
                         Label("Import/Export", systemImage: "square.and.arrow.up.on.square")
                     }
+                    .help("Import or export servers as JSON, without credentials")
 
                     Button {
                         isPresentingBulkSheet = true
                     } label: {
                         Label("Run on Multiple…", systemImage: "bolt.horizontal")
                     }
+                    .help("Run one action on several servers at once")
                     .disabled(viewModel.servers.isEmpty)
 
                     Button {
@@ -66,6 +74,14 @@ struct RemoteServerListView: View {
                     } label: {
                         Label("Add Server", systemImage: "plus")
                     }
+                    .help("Add a server")
+                }
+                if #available(macOS 26.0, *) {
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    NativeSearchField(text: $viewModel.searchText, placeholder: AppLocale.string("Search name, host, group"))
+                        .frame(minWidth: 180)
                 }
             }
         }
@@ -134,53 +150,69 @@ struct RemoteServerListView: View {
     }
 }
 
-private struct RemoteServerRowView: View {
+/// One server: the whole row opens it, and the actions a user looks for
+/// first sit on the row itself instead of only in the context menu.
+struct RemoteServerRowView: View {
     let server: RemoteServer
     let isTesting: Bool
     let resultMessage: String?
+    let testPassed: Bool
     let onOpenDetail: () -> Void
     let onTest: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(server.name).font(.headline)
-                    Text("\(server.username)@\(server.host):\(String(server.port))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "server.rack")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(server.name).font(.headline).lineLimit(1)
+                    ServerBadges(server: server)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { onOpenDetail() }
-                Spacer()
-                if server.hostKeyFingerprint != nil {
-                    Image(systemName: "checkmark.shield")
-                        .foregroundStyle(.green)
-                        .help("Host key pinned")
-                }
-                Button {
-                    onTest()
-                } label: {
-                    if isTesting {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("Test connection")
+                Text(verbatim: "\(server.username)@\(server.host):\(server.port)")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if let resultMessage {
+                    Label {
+                        Text(verbatim: resultMessage).lineLimit(2)
+                    } icon: {
+                        Image(systemName: testPassed ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     }
-                }
-                .disabled(isTesting)
-            }
-            if let resultMessage {
-                Text(resultMessage)
                     .font(.caption)
-                    .foregroundStyle(resultMessage.hasPrefix("Connected") ? .green : .red)
+                    .foregroundStyle(testPassed ? .green : .red)
+                }
             }
+            Spacer(minLength: 8)
+            if isTesting {
+                ProgressView().controlSize(.small)
+            }
+            Button("Test", action: onTest)
+                .disabled(isTesting)
+                .help("Connect and check the sign-in works")
+            Button(action: onEdit) {
+                Image(systemName: "pencil")
+            }
+            .buttonStyle(.borderless)
+            .help("Edit")
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpenDetail)
         .contextMenu {
+            Button("Open", action: onOpenDetail)
+            Button("Test Connection", action: onTest)
             Button("Edit…", action: onEdit)
-            Button("Delete", role: .destructive, action: onDelete)
+            Divider()
+            Button("Delete…", role: .destructive, action: onDelete)
         }
     }
 }

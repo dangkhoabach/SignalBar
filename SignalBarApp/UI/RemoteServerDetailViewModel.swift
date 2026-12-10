@@ -27,6 +27,8 @@ final class RemoteServerDetailViewModel {
     /// unsaved) content.
     var openConfigPath: String?
     var configEditorText = ""
+    /// The file as last read or saved, to tell unsaved edits apart.
+    private(set) var savedConfigText = ""
     var isLoadingConfig = false
     var nginxTestOutput: String?
     /// `nil` = not tested since the last save/path switch — Reload stays
@@ -107,10 +109,30 @@ final class RemoteServerDetailViewModel {
 
     func isRunning(_ key: String) -> Bool { runningKeys.contains(key) }
 
+    /// Every allowlisted service's state, for the first look at the tab
+    /// and its Refresh button.
+    func refreshAllStatuses() {
+        for entry in allowlistedServices where !isRunning("status:\(entry.value)") {
+            refreshStatus(entry.value)
+        }
+    }
+
+    /// Not through `run`: `systemctl is-active` exits non-zero for a
+    /// stopped or failed unit, which is an answer here, not an error.
     func refreshStatus(_ serviceName: String) {
         guard let server, let executor else { return }
-        run(key: "status:\(serviceName)", action: .serviceStatus(name: serviceName), server: server, executor: executor) { result in
-            self.serviceStatuses[serviceName] = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = "status:\(serviceName)"
+        runningKeys.insert(key)
+        Task {
+            defer { runningKeys.remove(key) }
+            do {
+                let result = try await executor.execute(.serviceStatus(name: serviceName), on: server)
+                let state = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+                serviceStatuses[serviceName] = state.isEmpty ? "unknown" : state
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            if let id = server.id { load(serverId: id) }
         }
     }
 
@@ -199,6 +221,7 @@ final class RemoteServerDetailViewModel {
                 let content = try await executor.readConfig(path: path, on: server)
                 guard openConfigPath == path else { return }
                 configEditorText = content
+                savedConfigText = content
                 isLoadingConfig = false
             } catch {
                 guard openConfigPath == path else { return }
@@ -209,9 +232,14 @@ final class RemoteServerDetailViewModel {
         }
     }
 
+    var hasUnsavedConfig: Bool {
+        openConfigPath != nil && !isLoadingConfig && configEditorText != savedConfigText
+    }
+
     func closeConfig() {
         openConfigPath = nil
         configEditorText = ""
+        savedConfigText = ""
         nginxTestOutput = nil
         nginxTestPassed = nil
     }
@@ -229,6 +257,7 @@ final class RemoteServerDetailViewModel {
             defer { runningKeys.remove(key) }
             do {
                 try await executor.writeConfig(path: path, content: content, on: server)
+                if openConfigPath == path { savedConfigText = content }
             } catch {
                 errorMessage = error.localizedDescription
             }

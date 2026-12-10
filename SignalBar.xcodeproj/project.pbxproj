@@ -21,6 +21,7 @@
 		4C7DE8602C053526CC12DB9E /* NetworkAddressesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE77ED1F6C15C5EFAB22B0A /* NetworkAddressesView.swift */; };
 		DBC081B7FAA30D34ADA23782 /* NetworkDeviceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A6E313D128D2AB5CCC48C34 /* NetworkDeviceDetailView.swift */; };
 		CFB4C9B921F9553BA5082AE2 /* NetworkDevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7F8F52B5062B540B8C035E /* NetworkDevicesView.swift */; };
+		B7DEEAA6EE7993C26B71A078 /* ServerManagerComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5DC7E5619CBFDCE049BC70A /* ServerManagerComponents.swift */; };
 		A5302246E9713742F1BC8B8E /* FirewallRuleFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB4E4A878985F43B1DCF2B1 /* FirewallRuleFormView.swift */; };
 		026408C53A722DA7F623567C /* FirewallTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ED2EAD61145618DD135ADC /* FirewallTabView.swift */; };
 		2362AB556AACFF7CD24EA337 /* FirewallViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F5CF6D6FF056E9E711279E /* FirewallViewModel.swift */; };
@@ -107,6 +108,7 @@
 		0AE77ED1F6C15C5EFAB22B0A /* NetworkAddressesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkAddressesView.swift; sourceTree = "<group>"; };
 		5A6E313D128D2AB5CCC48C34 /* NetworkDeviceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDeviceDetailView.swift; sourceTree = "<group>"; };
 		3C7F8F52B5062B540B8C035E /* NetworkDevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDevicesView.swift; sourceTree = "<group>"; };
+		D5DC7E5619CBFDCE049BC70A /* ServerManagerComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerManagerComponents.swift; sourceTree = "<group>"; };
 		CAB4E4A878985F43B1DCF2B1 /* FirewallRuleFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirewallRuleFormView.swift; sourceTree = "<group>"; };
 		96ED2EAD61145618DD135ADC /* FirewallTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirewallTabView.swift; sourceTree = "<group>"; };
 		F2F5CF6D6FF056E9E711279E /* FirewallViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirewallViewModel.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 				0AE77ED1F6C15C5EFAB22B0A /* NetworkAddressesView.swift */,
 				5A6E313D128D2AB5CCC48C34 /* NetworkDeviceDetailView.swift */,
 				3C7F8F52B5062B540B8C035E /* NetworkDevicesView.swift */,
+				D5DC7E5619CBFDCE049BC70A /* ServerManagerComponents.swift */,
 				CAB4E4A878985F43B1DCF2B1 /* FirewallRuleFormView.swift */,
 				96ED2EAD61145618DD135ADC /* FirewallTabView.swift */,
 				F2F5CF6D6FF056E9E711279E /* FirewallViewModel.swift */,
@@ -477,6 +480,7 @@
 				4C7DE8602C053526CC12DB9E /* NetworkAddressesView.swift in Sources */,
 				DBC081B7FAA30D34ADA23782 /* NetworkDeviceDetailView.swift in Sources */,
 				CFB4C9B921F9553BA5082AE2 /* NetworkDevicesView.swift in Sources */,
+				B7DEEAA6EE7993C26B71A078 /* ServerManagerComponents.swift in Sources */,
 				A5302246E9713742F1BC8B8E /* FirewallRuleFormView.swift in Sources */,
 				026408C53A722DA7F623567C /* FirewallTabView.swift in Sources */,
 				2362AB556AACFF7CD24EA337 /* FirewallViewModel.swift in Sources */,
