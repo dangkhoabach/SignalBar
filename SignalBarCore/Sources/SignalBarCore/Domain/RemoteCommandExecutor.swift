@@ -133,7 +133,7 @@ public struct RemoteCommandExecutor: Sendable {
             // close on the first successful handshake, not the first
             // successful command.
             try pinHostKeyIfNeeded(server: server, serverId: serverId, connection: established)
-            let result = try await established.run(Self.shellCommand(for: action))
+            let result = try await run(Self.shellCommand(for: action), on: established, server: server)
             try? await established.close()
             try? repo.logCommand(
                 serverId: serverId, action: action.logName,
@@ -271,7 +271,7 @@ public struct RemoteCommandExecutor: Sendable {
         var results: [Result<SSHCommandResult, any Error>] = []
         for action in actions {
             do {
-                let result = try await connection.run(Self.shellCommand(for: action))
+                let result = try await run(Self.shellCommand(for: action), on: connection, server: server)
                 try? repo.logCommand(
                     serverId: serverId, action: action.logName,
                     exitCode: result.exitCode,
@@ -525,6 +525,13 @@ public struct RemoteCommandExecutor: Sendable {
     private func connect(server: RemoteServer, forMutatingAction: Bool) async throws -> any SSHSession {
         let credential = try repo.credential(for: server, forMutatingAction: forMutatingAction)
         return try await openSession(server, credential)
+    }
+
+    /// Commands that start with `sudo ` go through the server's sudo
+    /// setting (`RemoteSudoMode`); the rest run as they are.
+    private func run(_ command: String, on session: any SSHSession, server: RemoteServer) async throws -> SSHCommandResult {
+        guard command.hasPrefix("sudo ") else { return try await session.run(command) }
+        return try await repo.runSudo(String(command.dropFirst("sudo ".count)), on: session, for: server)
     }
 
     private func pinHostKeyIfNeeded(server: RemoteServer, serverId: Int64, connection: any SSHSession) throws {

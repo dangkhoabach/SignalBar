@@ -80,6 +80,7 @@ public actor ConnectionMonitor {
 
     private let repo: ConnectionRepository
     private let settingsRepo: SettingsRepository
+    private let firewallState: FirewallStateRepository
     private let lookup: PublicAddressLookup
     private let notifier: NotificationSending
     private let webhookSender: AlertWebhookSending
@@ -102,6 +103,7 @@ public actor ConnectionMonitor {
     ) {
         repo = ConnectionRepository(dbQueue: dbQueue)
         settingsRepo = SettingsRepository(dbQueue: dbQueue)
+        firewallState = FirewallStateRepository(dbQueue: dbQueue)
         self.lookup = lookup
         self.notifier = notifier
         self.webhookSender = webhookSender ?? WebhookAlertSender(dbQueue: dbQueue)
@@ -228,14 +230,30 @@ public actor ConnectionMonitor {
     }
 
     private func record(_ address: PublicAddress, settings: AppSettings) async {
-        guard let previous = try? repo.record(address), settings.connectionAlertPublicIPChange else { return }
-        let message = AlertMessage.publicIPChanged(old: previous.ip, new: address.ip, holder: address.holder)
+        guard let previous = try? repo.record(address) else { return }
+        if settings.connectionAlertPublicIPChange {
+            await send(.publicIPChanged(old: previous.ip, new: address.ip, holder: address.holder), route: "/network/connection", settings: settings)
+        }
+        // Not tied to the IP change alert: these are rules the user wrote
+        // for this Mac, and they stopped working.
+        let stale = (try? firewallState.rules(withSource: previous.ip)) ?? []
+        if !stale.isEmpty {
+            var servers: [String] = []
+            for rule in stale where !servers.contains(rule.serverName) { servers.append(rule.serverName) }
+            await send(
+                .firewallRulesUseOldIP(old: previous.ip, rules: stale.count, servers: servers.joined(separator: ", ")),
+                route: "/servers/\(stale[0].serverId)", settings: settings
+            )
+        }
+    }
+
+    private func send(_ message: AlertMessage, route: String, settings: AppSettings) async {
         let (title, body) = alertText.text(for: message)
         if settings.notificationsEnabled {
-            await notifier.notify(title: title, body: body, route: "/network/connection")
+            await notifier.notify(title: title, body: body, route: route)
         }
         if settings.networkWebhookEnabled {
-            await webhookSender.send(title: title, body: body, route: "/network/connection")
+            await webhookSender.send(title: title, body: body, route: route)
         }
     }
 

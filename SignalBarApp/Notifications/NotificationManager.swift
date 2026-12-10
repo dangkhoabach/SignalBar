@@ -158,6 +158,15 @@ struct LocalizedAlertText: AlertTextLocalizing {
         case .publicIPChanged(let old, let new, let holder):
             return (String(localized: "Public IP changed to \(new)", bundle: bundle),
                     [String(localized: "Was \(old)", bundle: bundle), holder].compactMap { $0 }.joined(separator: " · "))
+        case .firewallDisabled(let server):
+            return (String(localized: "\(server): the firewall was turned off", bundle: bundle),
+                    String(localized: "ufw is no longer enabled on this server", bundle: bundle))
+        case .firewallRulesChanged(let server):
+            return (String(localized: "\(server): firewall rules changed", bundle: bundle),
+                    String(localized: "They were changed outside SignalBar", bundle: bundle))
+        case .firewallRulesUseOldIP(let old, let rules, let servers):
+            return (String(localized: "Firewall rules still allow \(old)", bundle: bundle),
+                    String(localized: "\(rules) rule(s) on \(servers) allow this Mac's previous address", bundle: bundle))
         }
     }
 }

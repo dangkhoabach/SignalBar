@@ -10,7 +10,7 @@ import Testing
 /// Core's test target has an identical fake, but one test target can't
 /// import another's code, so this is the one duplicate the app side can't
 /// avoid.
-private final class FakeKeychainStore: KeychainStoring, @unchecked Sendable {
+final class FakeKeychainStore: KeychainStoring, @unchecked Sendable {
     private var storage: [String: Data] = [:]
 
     func set(ref: String, kind: KeychainSecretKind, data: Data) throws {
@@ -22,7 +22,7 @@ private final class FakeKeychainStore: KeychainStoring, @unchecked Sendable {
     }
 
     func deleteAll(ref: String) throws {
-        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password] {
+        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password, .sudoPassword] {
             storage.removeValue(forKey: "\(ref).\(kind.rawValue)")
         }
     }
@@ -78,6 +78,24 @@ private final class FakeKeychainStore: KeychainStoring, @unchecked Sendable {
         viewModel.updateServer(server, newCredential: nil)
 
         #expect(try repo.list().map(\.name) == ["New"])
+        #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test func theSudoPasswordIsStoredAndRemovedWithTheMode() throws {
+        let (viewModel, repo) = try makeViewModel()
+        var sudoInput = input("Prod")
+        sudoInput.sudoMode = .password
+        viewModel.addServer(sudoInput, sudoPassword: "sudo-secret")
+        var server = try #require(try repo.list().first)
+        #expect(server.sudoMode == .password && repo.hasSudoPassword(for: server))
+
+        // Saving without typing it again keeps it.
+        viewModel.updateServer(server, newCredential: nil)
+        #expect(repo.hasSudoPassword(for: server))
+
+        server.sudoMode = .passwordless
+        viewModel.updateServer(server, newCredential: nil)
+        #expect(!repo.hasSudoPassword(for: server))
         #expect(viewModel.errorMessage == nil)
     }
 

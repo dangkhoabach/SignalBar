@@ -89,12 +89,14 @@ struct RemoteServerListView: View {
             viewModel.isPresentingAddSheet = true
         }
         .sheet(isPresented: $viewModel.isPresentingAddSheet, onDismiss: { prefill = nil }) {
-            RemoteServerFormView(mode: .add, prefill: prefill, onSave: { viewModel.addServer($0) }).environment(\.locale, AppLocale.selected.locale)
+            RemoteServerFormView(mode: .add, prefill: prefill, onSave: { viewModel.addServer($0, sudoPassword: $1) }).environment(\.locale, AppLocale.selected.locale)
         }
         .sheet(item: $viewModel.editingServer) { server in
             RemoteServerFormView(
                 mode: .edit(server),
-                onUpdate: { updated, newCredential in viewModel.updateServer(updated, newCredential: newCredential) }
+                onUpdate: { updated, newCredential, sudoPassword in
+                    viewModel.updateServer(updated, newCredential: newCredential, sudoPassword: sudoPassword)
+                }
             )
             .environment(\.locale, AppLocale.selected.locale)
         }

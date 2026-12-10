@@ -39,6 +39,8 @@ public actor Scheduler {
     private let webhookSender: AlertWebhookSending
     private let alertText: AlertTextLocalizing
     private let remoteStatsProvider: RemoteStatsProviding?
+    private let firewallWatcher: FirewallWatching?
+    private let firewallState: FirewallStateRepository
 
     private var loopTask: Task<Void, Never>?
     /// Guards `tick()` against re-entering while a previous run is suspended
@@ -60,6 +62,7 @@ public actor Scheduler {
         reportSender: ReportSending,
         webhookSender: AlertWebhookSending? = nil,
         remoteStatsProvider: RemoteStatsProviding? = nil,
+        firewallWatcher: FirewallWatching? = nil,
         alertText: AlertTextLocalizing = EnglishAlertText()
     ) {
         self.targetRepo = TargetRepository(dbQueue: dbQueue)
@@ -69,6 +72,8 @@ public actor Scheduler {
         self.reportSender = reportSender
         self.webhookSender = webhookSender ?? WebhookAlertSender(dbQueue: dbQueue)
         self.remoteStatsProvider = remoteStatsProvider ?? SSHRemoteStatsProvider(dbQueue: dbQueue)
+        self.firewallWatcher = firewallWatcher ?? SSHFirewallWatcher(dbQueue: dbQueue)
+        self.firewallState = FirewallStateRepository(dbQueue: dbQueue)
         self.alertText = alertText
     }
 
@@ -115,6 +120,7 @@ public actor Scheduler {
             try await maybeSendReport()
             try stateStore.cleanupHistoryIfDue(retentionDays: try settingsRepo.load().historyRetentionDays)
             await checkRemoteServerAlertsIfDue()
+            await checkFirewallsIfDue()
         } catch {
             // Best-effort background loop: log and keep ticking next cycle
             // rather than letting one bad read/write kill the scheduler.
@@ -397,6 +403,44 @@ public actor Scheduler {
                 route: "/servers/\(id)"
             )
             try? stateStore.setAlertFlag(key, true)
+        }
+    }
+
+    // MARK: - Firewall watch
+
+    /// Every few minutes, the servers whose firewall is watched are read
+    /// without sudo: an alert when ufw was turned off, or when the rule
+    /// files changed since SignalBar last saw them. SignalBar records the
+    /// state after its own changes, so only someone else's changes alert.
+    private func checkFirewallsIfDue() async {
+        guard let firewallWatcher,
+              let servers = try? firewallWatcher.watchedServers(), !servers.isEmpty
+        else { return }
+        if let last = try? stateStore.lastFirewallWatch(),
+           Date().timeIntervalSince(last) < Self.remoteStatsIntervalSecs {
+            return
+        }
+        try? stateStore.markFirewallWatched()
+
+        // Only servers the user opted in, so a handful: read them together
+        // rather than one connect timeout after another.
+        let probes = await withTaskGroup(of: (Int, FirewallProbe?).self) { group in
+            for (index, server) in servers.enumerated() {
+                group.addTask { (index, try? await firewallWatcher.probe(server)) }
+            }
+            var collected: [(Int, FirewallProbe?)] = []
+            for await done in group { collected.append(done) }
+            return collected.sorted { $0.0 < $1.0 }
+        }
+
+        for (index, probe) in probes {
+            // Unreachable is for domain monitoring to report, as with stats.
+            guard let probe, probe.hasUFW, let id = servers[index].id else { continue }
+            let previous = try? firewallState.state(serverId: id)
+            for alert in FirewallWatch.alerts(previous: previous, probe: probe, server: servers[index].name) {
+                await notifyIfEnabled(alert, route: "/servers/\(id)")
+            }
+            try? firewallState.saveWatch(enabled: probe.enabled, rulesStamp: probe.rulesStamp, serverId: id)
         }
     }
 

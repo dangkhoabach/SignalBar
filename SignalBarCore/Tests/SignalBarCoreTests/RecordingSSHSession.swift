@@ -38,6 +38,14 @@ final class RecordingSSHSession: SSHSession, @unchecked Sendable {
         return try next.get()
     }
 
+    func runSudo(_ command: String, password: Data?) async throws -> SSHCommandResult {
+        note("sudo\(password == nil ? "" : "(password)"):\(command)")
+        let next: Result<SSHCommandResult, any Error> = lock.withLock {
+            scriptedResults.isEmpty ? defaultResult : scriptedResults.removeFirst()
+        }
+        return try next.get()
+    }
+
     func readFile(_ path: String) async throws -> String {
         note("readFile:\(path)")
         return ""

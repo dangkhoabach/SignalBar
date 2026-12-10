@@ -17,6 +17,13 @@ public protocol ReportSending: Sendable {
 ///
 /// Injected rather than built inside the scheduler so the alert logic can be
 /// tested without an SSH daemon or the real Keychain.
+public protocol FirewallWatching: Sendable {
+    /// The servers whose firewall the user asked to have watched.
+    func watchedServers() throws -> [RemoteServer]
+    /// What can be read without sudo; see `FirewallProbe`.
+    func probe(_ server: RemoteServer) async throws -> FirewallProbe
+}
+
 public protocol RemoteStatsProviding: Sendable {
     /// The servers the user has opted into monitoring.
     func monitoredServers() throws -> [RemoteServer]

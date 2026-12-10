@@ -23,6 +23,12 @@ public enum AlertMessage: Sendable, Equatable {
     case networkSourceRecovered(source: String)
     /// `holder` names the network the new address belongs to, when known.
     case publicIPChanged(old: String, new: String, holder: String?)
+    /// ufw was turned off on a server whose firewall is watched.
+    case firewallDisabled(server: String)
+    /// A watched server's rules changed, and not through SignalBar.
+    case firewallRulesChanged(server: String)
+    /// Rules SignalBar last read still let in this Mac's previous address.
+    case firewallRulesUseOldIP(old: String, rules: Int, servers: String)
 }
 
 /// Turns an alert into the title and body of a notification and of a
@@ -65,6 +71,12 @@ public struct EnglishAlertText: AlertTextLocalizing {
             ("\(source) can be read again", "Network data from it is up to date")
         case .publicIPChanged(let old, let new, let holder):
             ("Public IP changed to \(new)", ["Was \(old)", holder].compactMap { $0 }.joined(separator: " · "))
+        case .firewallDisabled(let server):
+            ("\(server): the firewall was turned off", "ufw is no longer enabled on this server")
+        case .firewallRulesChanged(let server):
+            ("\(server): firewall rules changed", "They were changed outside SignalBar")
+        case .firewallRulesUseOldIP(let old, let rules, let servers):
+            ("Firewall rules still allow \(old)", "\(rules) rule(s) on \(servers) allow this Mac's previous address")
         }
     }
 }

@@ -9,11 +9,12 @@ public struct NewRemoteServerInput: Sendable {
     public var credential: SSHAuthCredential
     public var groupTag: String?
     public var monitoringEnabled: Bool
+    public var sudoMode: RemoteSudoMode
 
     public init(
         name: String, host: String, port: Int = 22, username: String,
         credential: SSHAuthCredential, groupTag: String? = nil,
-        monitoringEnabled: Bool = false
+        monitoringEnabled: Bool = false, sudoMode: RemoteSudoMode = .passwordless
     ) {
         self.name = name
         self.host = host
@@ -22,6 +23,7 @@ public struct NewRemoteServerInput: Sendable {
         self.credential = credential
         self.groupTag = groupTag
         self.monitoringEnabled = monitoringEnabled
+        self.sudoMode = sudoMode
     }
 }
 
@@ -85,7 +87,7 @@ public struct RemoteServerRepository: Sendable {
         var server = RemoteServer(
             name: input.name, host: input.host, port: input.port, username: input.username,
             authMethod: input.credential.authMethod, keychainRef: ref, groupTag: input.groupTag,
-            monitoringEnabled: input.monitoringEnabled
+            monitoringEnabled: input.monitoringEnabled, sudoMode: input.sudoMode
         )
         try dbQueue.write { db in
             try server.insert(db)
@@ -198,6 +200,28 @@ public struct RemoteServerRepository: Sendable {
                 try? keychain.delete(ref: ref, kind: .passphrase)
             }
         }
+    }
+
+    // MARK: - Sudo password
+
+    public func setSudoPassword(_ password: String, for server: RemoteServer) throws {
+        try keychain.set(ref: server.keychainRef, kind: .sudoPassword, data: Data(password.utf8))
+    }
+
+    public func deleteSudoPassword(for server: RemoteServer) throws {
+        try keychain.delete(ref: server.keychainRef, kind: .sudoPassword)
+    }
+
+    public func hasSudoPassword(for server: RemoteServer) -> Bool {
+        (try? keychain.readForStatusCheck(ref: server.keychainRef, kind: .sudoPassword)) != nil
+    }
+
+    /// Read only for a command about to use it.
+    func sudoPassword(for server: RemoteServer) throws -> Data {
+        guard let stored = try? keychain.readForMutatingAction(ref: server.keychainRef, kind: .sudoPassword) else {
+            throw SudoError.passwordMissing
+        }
+        return stored
     }
 
     // MARK: - Allowlist

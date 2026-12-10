@@ -7,6 +7,8 @@ import Security
 /// secret; it gets the exact same protection as a private key, no exception.
 public enum KeychainSecretKind: String, Sendable {
     case privateKey, passphrase, password
+    /// The server's sudo password, when its `sudoMode` is `.password`.
+    case sudoPassword
     /// The bearer token proving this install may have report mail delivered
     /// to its verified address. Not an SSH secret, so it is stored under its
     /// own service (see `KeychainStore.init`) rather than alongside them.
@@ -127,7 +129,7 @@ public struct KeychainStore: KeychainStoring, Sendable {
     /// `RemoteServer` row is deleted, so a stray Keychain item never outlives
     /// the server it belonged to.
     public func deleteAll(ref: String) throws {
-        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password] {
+        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password, .sudoPassword] {
             try delete(ref: ref, kind: kind)
         }
     }

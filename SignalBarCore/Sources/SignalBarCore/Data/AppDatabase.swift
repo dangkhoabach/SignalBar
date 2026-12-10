@@ -376,6 +376,27 @@ public struct AppDatabase: Sendable {
                 """)
         }
 
+        // Both firewall settings start off: an existing server gains no new
+        // way to be changed until the user turns it on.
+        migrator.registerMigration("v7_firewall") { db in
+            try db.addColumnIfMissing(table: "remote_servers", column: "sudo_mode", type: "TEXT NOT NULL DEFAULT 'none'")
+            try db.addColumnIfMissing(table: "remote_servers", column: "firewall_access", type: "TEXT NOT NULL DEFAULT 'off'")
+            try db.addColumnIfMissing(table: "remote_servers", column: "firewall_watch", type: "INTEGER NOT NULL DEFAULT 0")
+            // The last state SignalBar saw, to tell its own changes from
+            // anyone else's. `rules_json` is what the Firewall tab last read
+            // (with sudo); `enabled` and `rules_stamp` are also refreshed by
+            // the background watch, which reads without sudo.
+            try db.execute(sql: """
+                CREATE TABLE firewall_state (
+                    remote_server_id INTEGER PRIMARY KEY REFERENCES remote_servers(id) ON DELETE CASCADE,
+                    enabled INTEGER NOT NULL,
+                    rules_stamp TEXT NOT NULL,
+                    rules_json TEXT,
+                    checked_at TEXT NOT NULL
+                );
+                """)
+        }
+
         return migrator
     }
 }

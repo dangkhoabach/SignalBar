@@ -9,6 +9,7 @@ private enum DetailTab: String, CaseIterable, Identifiable {
     case services = "Services"
     case nginx = "Nginx"
     case logs = "Logs"
+    case firewall = "Firewall"
     case activityLog = "Activity Log"
     var id: Self { self }
 }
@@ -20,6 +21,7 @@ struct RemoteServerDetailView: View {
         repo: AppDatabase.shared.map { RemoteServerRepository(dbQueue: $0.dbQueue) }
     )
     @State private var selectedTab: DetailTab = .stats
+    @State private var firewall = FirewallViewModel()
 
     var body: some View {
         Group {
@@ -32,6 +34,8 @@ struct RemoteServerDetailView: View {
                         nginxTab(server)
                     case .logs:
                         logsTab(server)
+                    case .firewall:
+                        FirewallTabView(viewModel: firewall)
                     case .stats:
                         statsTab
                     case .activityLog:
@@ -65,11 +69,15 @@ struct RemoteServerDetailView: View {
         }
         .onAppear {
             viewModel.load(serverId: serverId)
+            if let server = viewModel.server { firewall.show(server) }
             // Stats is now the default tab (first tab the user sees), so
             // this covers arriving on it directly — `onChange` below only
             // fires on a later *switch* into the tab, not this initial
             // state.
             fetchStatsIfNeededOnFirstVisit(to: selectedTab)
+        }
+        .onChange(of: viewModel.server) { _, server in
+            if let server { firewall.show(server) }
         }
         .onChange(of: selectedTab) { _, newTab in
             // Auto-fetch on first visit to the Stats tab, instead of making

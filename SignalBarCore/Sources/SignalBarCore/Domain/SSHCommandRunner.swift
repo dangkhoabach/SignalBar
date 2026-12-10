@@ -63,6 +63,8 @@ public struct SSHCommandResult: Sendable, Equatable {
 protocol SSHSession: Sendable {
     var hostKeyFingerprint: String { get }
     func run(_ command: String) async throws -> SSHCommandResult
+    /// `command` without `sudo`; see `SSHConnection.runSudo`.
+    func runSudo(_ command: String, password: Data?) async throws -> SSHCommandResult
     func readFile(_ path: String) async throws -> String
     func writeFile(_ path: String, content: String) async throws
     func close() async throws
@@ -73,6 +75,10 @@ extension SSHConnection: SSHSession {
     // defaults, which can't witness a requirement on their own.
     func run(_ command: String) async throws -> SSHCommandResult {
         try await run(command, maxResponseSize: 1 << 20, timeoutSeconds: Self.operationTimeoutSeconds)
+    }
+
+    func runSudo(_ command: String, password: Data?) async throws -> SSHCommandResult {
+        try await runSudo(command, password: password, maxResponseSize: 1 << 20, timeoutSeconds: Self.operationTimeoutSeconds)
     }
 
     func readFile(_ path: String) async throws -> String {
@@ -205,6 +211,67 @@ public final class SSHConnection: @unchecked Sendable {
                 stdout: String(buffer: stdout),
                 stderr: String(buffer: stderr)
             )
+        }
+    }
+
+    /// Runs `command` (given without `sudo`) as root.
+    ///
+    /// Without a password this is `sudo -n`. With one, sudo reads it from
+    /// standard input (`-S`) after printing a prompt only it prints; the
+    /// password is written once, when that prompt appears, so it is never
+    /// in the command line, the remote process list or the output, and a
+    /// server that doesn't ask for it never receives it. A second prompt
+    /// means the password was refused, and the channel is closed instead of
+    /// answering again.
+    public func runSudo(
+        _ command: String,
+        password: Data?,
+        maxResponseSize: Int = 1 << 20,
+        timeoutSeconds: Int = SSHConnection.operationTimeoutSeconds
+    ) async throws -> SSHCommandResult {
+        guard let password else {
+            return try await run("sudo -n " + command, maxResponseSize: maxResponseSize, timeoutSeconds: timeoutSeconds)
+        }
+        guard #available(macOS 15.0, *) else { throw SudoError.needsNewerMacOS }
+        let wrapped = "sudo -S -p '\(SudoPromptWatcher.prompt)' " + command
+        return try await Self.withDeadline(timeoutSeconds) { [self] in
+            var stdout = ByteBuffer()
+            var watcher = SudoPromptWatcher()
+            var exitCode: Int?
+            do {
+                try await client.withExec(wrapped) { inbound, outbound in
+                    do {
+                        for try await chunk in inbound {
+                            switch chunk {
+                            case .stdout(let buffer):
+                                if stdout.readableBytes + buffer.readableBytes <= maxResponseSize {
+                                    var buffer = buffer
+                                    stdout.writeBuffer(&buffer)
+                                }
+                            case .stderr(let buffer):
+                                switch watcher.consume(Data(buffer.readableBytesView)) {
+                                case .sendPassword:
+                                    try await outbound.write(ByteBuffer(bytes: password + [0x0A]))
+                                case .rejected:
+                                    throw SudoError.passwordRejected
+                                case .none:
+                                    break
+                                }
+                            }
+                        }
+                        exitCode = 0
+                    } catch let failure as SSHClient.CommandFailed {
+                        exitCode = failure.exitCode
+                    }
+                }
+            } catch {
+                // `withExec` closes the channel after the command, and that
+                // close fails with "already closed" when the server has
+                // closed it first, which it does once the command exits.
+                // With the exit status in hand, that failure is noise.
+                guard exitCode != nil else { throw error }
+            }
+            return SSHCommandResult(exitCode: exitCode ?? 0, stdout: String(buffer: stdout), stderr: watcher.visibleStderr)
         }
     }
 

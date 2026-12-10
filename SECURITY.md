@@ -22,6 +22,10 @@ In scope:
 - **Server Manager:** running anything on a remote server beyond the per-server allowlist,
   injecting into the commands it builds, accepting a changed host key without asking, or
   reading the SSH credentials it stores in the Keychain.
+- **Firewall:** a firewall command other than the one the form showed, a change made on a
+  server whose Firewall tab is off or view only, a change the lockout check should have refused,
+  or the sudo password reaching anything but sudo's standard input (a command line, a file, the
+  activity log or an export).
 - **Exports:** a server export that carries a credential.
 - **Email reports:** using the relay to send mail to an address that was not verified, or
   reading the verification token.

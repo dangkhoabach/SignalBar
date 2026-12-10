@@ -15,7 +15,7 @@ final class InMemoryKeychainStore: KeychainStoring, @unchecked Sendable {
     }
 
     func deleteAll(ref: String) throws {
-        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password] {
+        for kind: KeychainSecretKind in [.privateKey, .passphrase, .password, .sudoPassword] {
             storage.removeValue(forKey: key(ref, kind))
         }
     }

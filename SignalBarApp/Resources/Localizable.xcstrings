@@ -7657,6 +7657,1516 @@
           }
         }
       }
+    },
+    "\"%@\" isn't a port from 1 to 65535 or a range like 8000:8100." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" không phải cổng từ 1 đến 65535 hay một dải như 8000:8100."
+          }
+        }
+      }
+    },
+    "%@ is no longer banned." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không còn bị chặn."
+          }
+        }
+      }
+    },
+    "%@: firewall rules changed" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: quy tắc tường lửa đã thay đổi"
+          }
+        }
+      }
+    },
+    "%@: the firewall was turned off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: tường lửa đã bị tắt"
+          }
+        }
+      }
+    },
+    "Lines of the rule files that couldn't be read and aren't shown: %lld." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số dòng trong file quy tắc không đọc được nên không hiện: %lld."
+          }
+        }
+      }
+    },
+    "%lld rule(s) on %@ allow this Mac's previous address" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld quy tắc trên %@ còn cho phép địa chỉ cũ của máy Mac này"
+          }
+        }
+      }
+    },
+    "Rules: %lld · IPv6 %@ · read %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc: %lld · IPv6 %@ · đọc %@"
+          }
+        }
+      }
+    },
+    "A comment can't contain an apostrophe or a line break." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi chú không được có dấu nháy đơn hay xuống dòng."
+          }
+        }
+      }
+    },
+    "A rule takes at most 15 ports, a range counting as two." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một quy tắc nhận tối đa 15 cổng, một dải tính là hai."
+          }
+        }
+      }
+    },
+    "Active" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang bật"
+          }
+        }
+      }
+    },
+    "Add Rule" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm quy tắc"
+          }
+        }
+      }
+    },
+    "Added outside SignalBar since you last looked" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Được thêm ngoài SignalBar từ lần xem trước"
+          }
+        }
+      }
+    },
+    "Address or network" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ hoặc dải mạng"
+          }
+        }
+      }
+    },
+    "Alert on Changes Made Elsewhere" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cảnh báo khi bị thay đổi từ nơi khác"
+          }
+        }
+      }
+    },
+    "Alert when the firewall is turned off or its rules change outside SignalBar" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cảnh báo khi tường lửa bị tắt hoặc quy tắc bị đổi ngoài SignalBar"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép"
+          }
+        }
+      }
+    },
+    "An address this Mac had before. Right-click to let the current one in instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ trước đây của máy Mac này. Nhấp chuột phải để cho địa chỉ hiện tại vào thay thế."
+          }
+        }
+      }
+    },
+    "An app profile already sets its protocol." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile ứng dụng đã tự đặt giao thức."
+          }
+        }
+      }
+    },
+    "Any port" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi cổng"
+          }
+        }
+      }
+    },
+    "Anywhere" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi nơi"
+          }
+        }
+      }
+    },
+    "App profile" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile ứng dụng"
+          }
+        }
+      }
+    },
+    "Applies to" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Áp dụng cho"
+          }
+        }
+      }
+    },
+    "Asks for a password" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần mật khẩu"
+          }
+        }
+      }
+    },
+    "At the end" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuối danh sách"
+          }
+        }
+      }
+    },
+    "At the top" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đầu danh sách"
+          }
+        }
+      }
+    },
+    "Banned (%lld)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bị chặn (%lld)"
+          }
+        }
+      }
+    },
+    "Before rule" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước quy tắc"
+          }
+        }
+      }
+    },
+    "Before rule…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước quy tắc…"
+          }
+        }
+      }
+    },
+    "Checking that a new SSH connection still gets in. If it doesn't, the previous rules are put back within 2 minutes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra kết nối SSH mới còn vào được không. Nếu không, quy tắc cũ được trả lại trong vòng 2 phút."
+          }
+        }
+      }
+    },
+    "Choose TCP or UDP for a list or a range of ports." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn TCP hoặc UDP cho danh sách hay dải cổng."
+          }
+        }
+      }
+    },
+    "Comment" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi chú"
+          }
+        }
+      }
+    },
+    "Copy sudoers Line for Reading" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chép dòng sudoers để đọc"
+          }
+        }
+      }
+    },
+    "Copy ufw Command" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chép lệnh ufw"
+          }
+        }
+      }
+    },
+    "Couldn't Read the Firewall" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được tường lửa"
+          }
+        }
+      }
+    },
+    "Couldn't read the firewall rules: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được quy tắc tường lửa: %@"
+          }
+        }
+      }
+    },
+    "Couldn't set up the automatic restore, so nothing was changed: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đặt được chế độ tự khôi phục nên chưa thay đổi gì: %@"
+          }
+        }
+      }
+    },
+    "Delete this rule?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa quy tắc này?"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chặn"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng"
+          }
+        }
+      }
+    },
+    "Docker is installed: ports it publishes bypass these rules." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ có Docker: các cổng Docker mở ra sẽ không đi qua những quy tắc này."
+          }
+        }
+      }
+    },
+    "Drops matching connections without an answer." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ các kết nối khớp mà không trả lời."
+          }
+        }
+      }
+    },
+    "Edit Rule" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa quy tắc"
+          }
+        }
+      }
+    },
+    "Enter a port." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập cổng."
+          }
+        }
+      }
+    },
+    "Enter an IPv4 or IPv6 address, or a network such as 203.0.113.0/24." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập địa chỉ IPv4 hoặc IPv6, hoặc một dải mạng như 203.0.113.0/24."
+          }
+        }
+      }
+    },
+    "Every port on the server becomes reachable, whatever the rules say." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi cổng trên máy chủ đều có thể truy cập, bất kể quy tắc."
+          }
+        }
+      }
+    },
+    "Family" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Họ địa chỉ"
+          }
+        }
+      }
+    },
+    "Firewall" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tường lửa"
+          }
+        }
+      }
+    },
+    "Firewall rules still allow %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc tường lửa vẫn cho phép %@"
+          }
+        }
+      }
+    },
+    "Firewall tab settings" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt tab Tường lửa"
+          }
+        }
+      }
+    },
+    "For servers whose sudoers lets this user run the commands without a password." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho máy chủ mà sudoers cho người dùng này chạy lệnh không cần mật khẩu."
+          }
+        }
+      }
+    },
+    "Inactive" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tắt"
+          }
+        }
+      }
+    },
+    "Incoming connections that no rule allows are refused from then on." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ đó, kết nối đến không được quy tắc nào cho phép sẽ bị từ chối."
+          }
+        }
+      }
+    },
+    "Incoming: %@ · Outgoing: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vào: %@ · Ra: %@"
+          }
+        }
+      }
+    },
+    "It isn't this Mac's public address (%@): the connection goes through a VPN or a private network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đây không phải địa chỉ công khai của máy Mac này (%@): kết nối đang đi qua VPN hoặc mạng nội bộ."
+          }
+        }
+      }
+    },
+    "Keep the comment under 100 characters." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi chú không quá 100 ký tự."
+          }
+        }
+      }
+    },
+    "Kept in Keychain and sent to sudo only when sudo asks for it, never on a command line." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu trong Keychain và chỉ gửi cho sudo khi sudo hỏi, không bao giờ nằm trong dòng lệnh."
+          }
+        }
+      }
+    },
+    "Leave blank to keep the stored one. It's kept in Keychain and sent to sudo only when sudo asks for it, never on a command line." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để trống để giữ mật khẩu đã lưu. Mật khẩu lưu trong Keychain và chỉ gửi cho sudo khi sudo hỏi, không bao giờ nằm trong dòng lệnh."
+          }
+        }
+      }
+    },
+    "Let In %@ Instead" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho %@ vào thay thế"
+          }
+        }
+      }
+    },
+    "Lets connections in, but refuses an address that opens 6 or more in 30 seconds. Good for SSH." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho kết nối vào, nhưng từ chối địa chỉ mở từ 6 kết nối trở lên trong 30 giây. Hợp cho SSH."
+          }
+        }
+      }
+    },
+    "Lets matching connections in." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho các kết nối khớp đi vào."
+          }
+        }
+      }
+    },
+    "Limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới hạn"
+          }
+        }
+      }
+    },
+    "New rules are marked in the list." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc mới được đánh dấu trong danh sách."
+          }
+        }
+      }
+    },
+    "No Banned Addresses" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có địa chỉ bị chặn"
+          }
+        }
+      }
+    },
+    "No Rules" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có quy tắc"
+          }
+        }
+      }
+    },
+    "No password needed" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cần mật khẩu"
+          }
+        }
+      }
+    },
+    "No sudo password is stored for this server. Enter it in the server's settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa lưu mật khẩu sudo cho máy chủ này. Hãy nhập trong cài đặt của máy chủ."
+          }
+        }
+      }
+    },
+    "Nothing banned" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có gì bị chặn"
+          }
+        }
+      }
+    },
+    "Old IP" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP cũ"
+          }
+        }
+      }
+    },
+    "Only the default policy applies." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ áp dụng chính sách mặc định."
+          }
+        }
+      }
+    },
+    "Position" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí"
+          }
+        }
+      }
+    },
+    "Read the rules again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc lại quy tắc"
+          }
+        }
+      }
+    },
+    "Reading the rules runs sudo without a password. If the server asks for one, store the sudo password in the server's settings, or allow these commands in sudoers." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Việc đọc quy tắc chạy sudo không mật khẩu. Nếu máy chủ hỏi mật khẩu, hãy lưu mật khẩu sudo trong cài đặt của máy chủ, hoặc cho phép các lệnh này trong sudoers."
+          }
+        }
+      }
+    },
+    "Refuses matching connections and tells the sender." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ chối các kết nối khớp và báo cho bên gửi."
+          }
+        }
+      }
+    },
+    "Reject" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ chối"
+          }
+        }
+      }
+    },
+    "Removed: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã mất: %@"
+          }
+        }
+      }
+    },
+    "Rule added." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thêm quy tắc."
+          }
+        }
+      }
+    },
+    "Rule deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xóa quy tắc."
+          }
+        }
+      }
+    },
+    "Rule saved." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã lưu quy tắc."
+          }
+        }
+      }
+    },
+    "Rules" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc"
+          }
+        }
+      }
+    },
+    "SSH from this Mac will only get in through this address. If it changes, SignalBar can't reach the server any more." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH từ máy Mac này sẽ chỉ vào được qua địa chỉ này. Nếu địa chỉ đổi, SignalBar không vào được máy chủ nữa."
+          }
+        }
+      }
+    },
+    "Search port, IP, comment" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm cổng, IP, ghi chú"
+          }
+        }
+      }
+    },
+    "See this server's UFW rules and fail2ban bans, and change them without typing commands. SignalBar checks every change against the rules first, and won't make one that shuts this Mac out of SSH." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem quy tắc UFW và danh sách bị fail2ban chặn của máy chủ này, và thay đổi mà không cần gõ lệnh. SignalBar kiểm mọi thay đổi với các quy tắc trước, và không làm thay đổi nào khóa máy Mac này khỏi SSH."
+          }
+        }
+      }
+    },
+    "Sending a sudo password needs macOS 15 or later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi mật khẩu sudo cần macOS 15 trở lên."
+          }
+        }
+      }
+    },
+    "Sending a sudo password needs macOS 15 or later. Allow the commands without a password in sudoers instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi mật khẩu sudo cần macOS 15 trở lên. Thay vào đó, hãy cho phép các lệnh không cần mật khẩu trong sudoers."
+          }
+        }
+      }
+    },
+    "Server name" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên máy chủ"
+          }
+        }
+      }
+    },
+    "SignalBar manages UFW, and this server doesn't have it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SignalBar quản lý UFW, mà máy chủ này không có UFW."
+          }
+        }
+      }
+    },
+    "SignalBar sends the sudo password stored for this server when sudo asks for it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SignalBar gửi mật khẩu sudo đã lưu cho máy chủ này khi sudo hỏi."
+          }
+        }
+      }
+    },
+    "SignalBar shows this rule but can't edit it: change it on the server" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SignalBar hiện quy tắc này nhưng không sửa được: hãy sửa trên máy chủ"
+          }
+        }
+      }
+    },
+    "TCP and UDP" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCP và UDP"
+          }
+        }
+      }
+    },
+    "That address isn't banned any more." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ đó không còn bị chặn."
+          }
+        }
+      }
+    },
+    "That app profile name can't be used." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không dùng được tên profile ứng dụng đó."
+          }
+        }
+      }
+    },
+    "That position isn't in the rule list any more." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí đó không còn trong danh sách quy tắc."
+          }
+        }
+      }
+    },
+    "The Firewall tab is off for this server." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab Tường lửa đang tắt với máy chủ này."
+          }
+        }
+      }
+    },
+    "The address the server sees this Mac's SSH connection come from." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ mà máy chủ thấy kết nối SSH của máy Mac này đi đến từ đó."
+          }
+        }
+      }
+    },
+    "The check runs every 5 minutes and doesn't need sudo." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Việc kiểm tra chạy 5 phút một lần và không cần sudo."
+          }
+        }
+      }
+    },
+    "The commands ran, but the rules read back don't show the change. The list shows what the server has now." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lệnh đã chạy, nhưng quy tắc đọc lại không có thay đổi này. Danh sách đang hiện đúng những gì máy chủ có."
+          }
+        }
+      }
+    },
+    "The firewall is off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tường lửa đã tắt."
+          }
+        }
+      }
+    },
+    "The firewall is on." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tường lửa đã bật."
+          }
+        }
+      }
+    },
+    "The new rule goes in first, then the old one is deleted: if something fails in between, there is one rule too many, never one missing." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc mới được thêm trước, rồi mới xóa quy tắc cũ: nếu lỗi giữa chừng thì thừa một quy tắc, không bao giờ thiếu."
+          }
+        }
+      }
+    },
+    "The previous rules are back: SignalBar couldn't open a new SSH connection after the change." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lại quy tắc cũ: SignalBar không mở được kết nối SSH mới sau thay đổi."
+          }
+        }
+      }
+    },
+    "The rules changed outside SignalBar since you last looked: %lld added, %lld removed." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc đã bị đổi ngoài SignalBar từ lần xem trước: thêm %lld, mất %lld."
+          }
+        }
+      }
+    },
+    "The rules on the server changed since they were shown. Look at them again before changing anything." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc trên máy chủ đã đổi kể từ lúc hiện ra. Hãy xem lại trước khi thay đổi."
+          }
+        }
+      }
+    },
+    "The server has no app profile named \"%@\"." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ không có profile ứng dụng tên \"%@\"."
+          }
+        }
+      }
+    },
+    "The server has no app profiles." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ không có profile ứng dụng nào."
+          }
+        }
+      }
+    },
+    "The server put the previous rules back before SignalBar could confirm the change." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ đã tự trả lại quy tắc cũ trước khi SignalBar kịp xác nhận thay đổi."
+          }
+        }
+      }
+    },
+    "The server rejected the sudo password. It has been removed: enter it again in the server's settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ từ chối mật khẩu sudo. Mật khẩu đã bị xóa: hãy nhập lại trong cài đặt của máy chủ."
+          }
+        }
+      }
+    },
+    "They were changed outside SignalBar" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc bị thay đổi ngoài SignalBar"
+          }
+        }
+      }
+    },
+    "This can affect SSH from this Mac, and the server has no systemd-run for an automatic restore. SignalBar still undoes the change if the rules it reads back would block it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi này có thể ảnh hưởng SSH từ máy Mac này, và máy chủ không có systemd-run để tự khôi phục. SignalBar vẫn hoàn tác nếu quy tắc đọc lại sẽ chặn nó."
+          }
+        }
+      }
+    },
+    "This can affect SSH from this Mac. SignalBar checks that a new connection still gets in afterwards; if it doesn't, the server puts the previous rules back within 2 minutes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi này có thể ảnh hưởng SSH từ máy Mac này. Sau đó SignalBar kiểm tra kết nối mới còn vào được không; nếu không, máy chủ trả lại quy tắc cũ trong vòng 2 phút."
+          }
+        }
+      }
+    },
+    "This rule lets SignalBar's SSH connection in" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quy tắc này đang cho kết nối SSH của SignalBar đi vào"
+          }
+        }
+      }
+    },
+    "This server uses firewalld, which SignalBar doesn't manage yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ này dùng firewalld, SignalBar chưa hỗ trợ."
+          }
+        }
+      }
+    },
+    "This server's firewall is set to read-only in SignalBar." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tường lửa của máy chủ này đang ở chế độ chỉ xem trong SignalBar."
+          }
+        }
+      }
+    },
+    "This would block new SSH connections from this Mac, so it wasn't done." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi này sẽ chặn kết nối SSH mới từ máy Mac này nên không được thực hiện."
+          }
+        }
+      }
+    },
+    "To" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đến"
+          }
+        }
+      }
+    },
+    "To this server" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vào máy chủ này"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thử lại"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt"
+          }
+        }
+      }
+    },
+    "Turn Off the Firewall Tab" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt tab Tường lửa"
+          }
+        }
+      }
+    },
+    "Turn Off the Firewall…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt tường lửa…"
+          }
+        }
+      }
+    },
+    "Turn On the Firewall…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật tường lửa…"
+          }
+        }
+      }
+    },
+    "Turn off the firewall?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt tường lửa?"
+          }
+        }
+      }
+    },
+    "Turn on the firewall?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật tường lửa?"
+          }
+        }
+      }
+    },
+    "Type the server's name, %@, to confirm." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gõ tên máy chủ, %@, để xác nhận."
+          }
+        }
+      }
+    },
+    "UDP" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UDP"
+          }
+        }
+      }
+    },
+    "UFW Isn't Installed" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa cài UFW"
+          }
+        }
+      }
+    },
+    "Unban" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ chặn"
+          }
+        }
+      }
+    },
+    "Unban this address?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ chặn địa chỉ này?"
+          }
+        }
+      }
+    },
+    "Unban…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ chặn…"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoàn tác"
+          }
+        }
+      }
+    },
+    "Undone: the rules on the server blocked new SSH connections from this Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hoàn tác: quy tắc trên máy chủ chặn kết nối SSH mới từ máy Mac này."
+          }
+        }
+      }
+    },
+    "View Only" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ xem"
+          }
+        }
+      }
+    },
+    "View and Change" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem và thay đổi"
+          }
+        }
+      }
+    },
+    "View and change" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem và thay đổi"
+          }
+        }
+      }
+    },
+    "View only" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ xem"
+          }
+        }
+      }
+    },
+    "View only. Choose View and Change in the menu to edit the rules." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ xem. Chọn Xem và thay đổi trong menu để sửa quy tắc."
+          }
+        }
+      }
+    },
+    "Will run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sẽ chạy"
+          }
+        }
+      }
+    },
+    "Your SSH" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH của bạn"
+          }
+        }
+      }
+    },
+    "allow" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cho phép"
+          }
+        }
+      }
+    },
+    "deny" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chặn"
+          }
+        }
+      }
+    },
+    "off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tắt"
+          }
+        }
+      }
+    },
+    "on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bật"
+          }
+        }
+      }
+    },
+    "out" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ra"
+          }
+        }
+      }
+    },
+    "reject" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "từ chối"
+          }
+        }
+      }
+    },
+    "route" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chuyển tiếp"
+          }
+        }
+      }
+    },
+    "sudo" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sudo"
+          }
+        }
+      }
+    },
+    "sudo password" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mật khẩu sudo"
+          }
+        }
+      }
+    },
+    "ufw is no longer enabled on this server" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ufw không còn được bật trên máy chủ này"
+          }
+        }
+      }
+    },
+    "ufw reported an error, so the change stopped." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ufw báo lỗi nên thay đổi đã dừng lại."
+          }
+        }
+      }
+    },
+    "22, 80,443 or 8000:8100" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22, 80,443 hoặc 8000:8100"
+          }
+        }
+      }
+    },
+    "203.0.113.7 or 198.51.100.0/24" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "203.0.113.7 hoặc 198.51.100.0/24"
+          }
+        }
+      }
+    },
+    "Firewall: UFW and fail2ban" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tường lửa: UFW và fail2ban"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

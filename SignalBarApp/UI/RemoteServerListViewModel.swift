@@ -76,19 +76,27 @@ final class RemoteServerListViewModel {
 
     // MARK: - CRUD
 
-    func addServer(_ input: NewRemoteServerInput) {
+    func addServer(_ input: NewRemoteServerInput, sudoPassword: String? = nil) {
         guard let repo else { return }
         do {
-            _ = try repo.add(input)
+            let server = try repo.add(input)
+            if let sudoPassword { try repo.setSudoPassword(sudoPassword, for: server) }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func updateServer(_ server: RemoteServer, newCredential: SSHAuthCredential?) {
+    /// A server switched to passwordless sudo has its stored sudo password
+    /// removed rather than left unused in the Keychain.
+    func updateServer(_ server: RemoteServer, newCredential: SSHAuthCredential?, sudoPassword: String? = nil) {
         guard let repo else { return }
         do {
-            _ = try repo.update(server, newCredential: newCredential)
+            let server = try repo.update(server, newCredential: newCredential)
+            if let sudoPassword {
+                try repo.setSudoPassword(sudoPassword, for: server)
+            } else if server.sudoMode == .passwordless {
+                try? repo.deleteSudoPassword(for: server)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

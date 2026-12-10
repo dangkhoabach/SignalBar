@@ -25,6 +25,12 @@ idle cost.
   the Keychain, and every action is written to an audit log. One action can run across several
   servers at once.
 - **Remote resource alerts**: get alerted when a server's CPU, RAM or disk crosses a threshold.
+- **Firewall**: a server's UFW rules and fail2ban bans, changed through a form instead of a
+  command line. Each change is checked against the rules first and refused if it would block
+  SSH from this Mac; risky ones run with a timer on the server that puts the rules back unless
+  SignalBar can still connect. Off until turned on per server, with an optional alert when the
+  rules change elsewhere and a note when a rule still allows this Mac's old address. See
+  [docs/firewall.md](docs/firewall.md).
 - **Network**: which device holds which IP address, across the subnets and VLANs you manage.
   Scans the Mac's own subnet directly (devices that block ping included), pings routed subnets,
   reads routers and switches over SNMP (v2c, or v3 with SHA-2 and AES) for the ARP and MAC
@@ -145,9 +151,12 @@ The app target uses automatic signing with no team, so a local build is ad-hoc s
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 324 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 57 tests
+cd SignalBarCore && swift test   # 404 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 67 tests
 ```
+
+The firewall tests that need a real server are skipped unless the lab container is running: see
+[docs/firewall.md](docs/firewall.md#testing).
 
 Releases are built, signed and published by hand: see [docs/release.md](docs/release.md).
 

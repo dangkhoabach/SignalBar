@@ -179,6 +179,20 @@ public struct SchedulerStateStore: Sendable {
         }
     }
 
+    public func lastFirewallWatch() throws -> Date? {
+        let raw = try dbQueue.read { db in
+            try AppSettingsStore.get(db, key: "last_firewall_watch_at", default: "")
+        }
+        guard let seconds = Double(raw) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    public func markFirewallWatched(at date: Date = Date()) throws {
+        try dbQueue.write { db in
+            try AppSettingsStore.set(db, key: "last_firewall_watch_at", value: String(date.timeIntervalSince1970))
+        }
+    }
+
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
