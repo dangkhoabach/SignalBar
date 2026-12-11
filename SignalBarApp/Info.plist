@@ -29,7 +29,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>macOS shows the name of the Wi-Fi network only to apps with Location access. SignalBar uses it for nothing else.</string>
 	<key>SUFeedURL</key>
-	<string>https://updates.dangkhoabach.vn/dkb-monitor/appcast.xml</string>
+	<string>https://updates.dangkhoabach.vn/signalbar/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>yAEEvjvy+kV1gxLltskQ9iBfixVqZguKZrjXTv/lj9g=</string>
 	<key>SUScheduledCheckInterval</key>

@@ -62,7 +62,7 @@ on the latest DMG.
 
 ## Uploading a release
 
-Not automated — go to **admin.dangkhoabach.vn → Apps → dkb-monitor →
+Not automated — go to **admin.dangkhoabach.vn → Apps → signalbar →
 Republish**, tick macOS (Apple Silicon) and macOS (Intel), then upload:
 
 | Platform | Installer file | Sparkle signature (.sig) |
@@ -72,7 +72,7 @@ Republish**, tick macOS (Apple Silicon) and macOS (Intel), then upload:
 
 Leave "Updater bundle"/"Signature (.sig)" (the Tauri-format fields) empty —
 those are for the retired Tauri build only. The admin panel writes
-`updates.dangkhoabach.vn/dkb-monitor/appcast.xml` from the Sparkle fields,
+`updates.dangkhoabach.vn/signalbar/appcast.xml` from the Sparkle fields,
 which `SUFeedURL` in `Info.plist` points at.
 
 `SUEnableAutomaticChecks` is deliberately **absent** from `Info.plist` and

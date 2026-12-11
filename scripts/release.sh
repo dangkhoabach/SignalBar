@@ -218,7 +218,7 @@ done
 # nowhere near the real cause. Printing the installer's own checksum gives
 # something to compare against after uploading.
 echo ""
-echo "==> Done. Upload these at https://admin.dangkhoabach.vn (app: dkb-monitor), each pair under its platform:"
+echo "==> Done. Upload these at https://admin.dangkhoabach.vn (app: signalbar), each pair under its platform:"
 for CHIP in AppleSilicon Intel; do
   DMG_PATH="$OUT_DIR/SignalBar-$VERSION-$CHIP.dmg"
   echo "    macOS (${CHIP/AppleSilicon/Apple Silicon}):"
