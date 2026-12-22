@@ -103,6 +103,13 @@ import Testing
         state.sidebarSelection = .domains
     }
 
+    /// Wi-Fi and Ethernet on one network make one suggestion.
+    @Test func aNetworkOnTwoInterfacesIsSuggestedOnce() throws {
+        let home = try #require(IPv4CIDR("10.0.10.0/24")), lab = try #require(IPv4CIDR("10.0.20.0/24"))
+        #expect(NetworkViewModel.suggestions(from: [home, lab, home], managed: []) == [home, lab])
+        #expect(NetworkViewModel.suggestions(from: [home, lab, home], managed: [home]) == [lab])
+    }
+
     /// Network problems turn the icon red only when the user asked for it.
     @Test func networkProblemsReachTheIconOnlyWhenAskedFor() throws {
         let app = try AppDatabase(inMemory: DatabaseQueue())

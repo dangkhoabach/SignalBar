@@ -27,6 +27,7 @@ import Testing
         #expect(summary.up == 2)
         #expect(summary.monitored == 4)
         #expect(summary.down.map(\.id) == [3])
+        #expect(summary.unchecked == 1) // so the panel does not say that all are up
         #expect(summary.averageMs == 100) // the failed check's time is not a response time
         #expect(summary.lastCheckedAt == now.addingTimeInterval(-30))
     }

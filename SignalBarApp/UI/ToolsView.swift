@@ -58,6 +58,7 @@ struct ToolsView: View {
 // MARK: - Shared pieces
 
 /// The input line every tool starts with: the field, its options, and the button.
+/// The options go below the field where the window is too narrow for one line.
 private struct ToolInputRow<Options: View>: View {
     let placeholder: LocalizedStringKey
     @Binding var text: String
@@ -69,24 +70,42 @@ private struct ToolInputRow<Options: View>: View {
     @ViewBuilder var options: Options
 
     var body: some View {
-        HStack(spacing: 10) {
-            TextField(placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { if !isRunning { run() } }
-                .frame(minWidth: 220)
-            options
-            if isRunning, let stop {
-                Button(stopTitle, action: stop).keyboardShortcut(.cancelAction)
-            } else {
-                Button(runTitle, action: run)
-                    .keyboardShortcut(.defaultAction)
-                    .tint(Theme.accentFill)
-                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || isRunning)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                field
+                options
+                button
             }
-            if isRunning { ProgressView().controlSize(.small) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    field
+                    button
+                }
+                HStack(spacing: 10) { options }
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+    }
+
+    private var field: some View {
+        TextField(placeholder, text: $text)
+            .textFieldStyle(.roundedBorder)
+            .onSubmit { if !isRunning { run() } }
+            .frame(minWidth: 220, idealWidth: 220, maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var button: some View {
+        if isRunning, let stop {
+            Button(stopTitle, action: stop).keyboardShortcut(.cancelAction)
+        } else {
+            Button(runTitle, action: run)
+                .keyboardShortcut(.defaultAction)
+                .tint(Theme.accentFill)
+                .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || isRunning)
+        }
+        if isRunning { ProgressView().controlSize(.small) }
     }
 }
 
@@ -114,6 +133,7 @@ private struct StatTile: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(verbatim: value).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(tint)
         }
+        .lineLimit(1)
         .frame(minWidth: 70, alignment: .leading)
     }
 }
@@ -159,15 +179,17 @@ private struct PingToolView: View {
             ToolError(message: model.pingError)
             if let target = model.pingTarget {
                 let stats = model.pingStats
-                HStack(spacing: 24) {
-                    StatTile(title: "Address", value: target.description)
-                    StatTile(title: "Sent", value: "\(stats.sent)")
-                    StatTile(title: "Received", value: "\(stats.received)")
-                    StatTile(title: "Loss", value: String(format: "%.0f%%", stats.lossPercent), tint: stats.lossPercent > 0 ? Theme.warning : .primary)
-                    StatTile(title: "Min / Avg / Max", value: "\(ms(stats.minimum)) / \(ms(stats.average)) / \(ms(stats.maximum))")
-                    StatTile(title: "Std. dev.", value: ms(stats.standardDeviation))
-                    Spacer()
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) {
+                        counts(stats, target: target)
+                        times(stats)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 24) { counts(stats, target: target) }
+                        HStack(spacing: 24) { times(stats) }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 10)
                 if model.pingReplies.contains(where: { $0.milliseconds != nil }) {
@@ -191,6 +213,20 @@ private struct PingToolView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func counts(_ stats: PingStatistics, target: ToolAddress) -> some View {
+        StatTile(title: "Address", value: target.description)
+        StatTile(title: "Sent", value: "\(stats.sent)")
+        StatTile(title: "Received", value: "\(stats.received)")
+        StatTile(title: "Loss", value: String(format: "%.0f%%", stats.lossPercent), tint: stats.lossPercent > 0 ? Theme.warning : .primary)
+    }
+
+    @ViewBuilder
+    private func times(_ stats: PingStatistics) -> some View {
+        StatTile(title: "Min / Avg / Max", value: "\(ms(stats.minimum)) / \(ms(stats.average)) / \(ms(stats.maximum))")
+        StatTile(title: "Std. dev.", value: ms(stats.standardDeviation))
     }
 
     private var chart: some View {
@@ -321,7 +357,7 @@ private struct DNSToolView: View {
                         Text("Other…").tag(DNSServerChoice.custom)
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(maxWidth: 230)
                     if model.dnsServer == .custom {
                         TextField("Server IP", text: $model.dnsCustomServer).textFieldStyle(.roundedBorder).frame(width: 130)
                     }

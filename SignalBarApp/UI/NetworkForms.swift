@@ -236,7 +236,7 @@ struct NetworkSourceFormView: View {
             Toggle("MAC table: which VLAN and port each device is on", isOn: roleBinding(.macTable))
             Toggle("Interfaces: status and traffic", isOn: roleBinding(.interfaces))
         } header: {
-            Text("Read")
+            Text("What to read")
         } footer: {
             Text("Turn on the ARP table for routers and layer-3 switches, the MAC table for switches.")
         }

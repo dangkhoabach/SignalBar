@@ -60,6 +60,8 @@ private struct MenuBarPanelContent: View {
             Spacer()
             if !model.downTargets.isEmpty {
                 StatusPill("\(model.downTargets.count) down", systemImage: "exclamationmark.triangle", tone: .bad)
+            } else if model.summary.unchecked > 0 {
+                StatusPill("Not checked yet", systemImage: "clock", tone: .neutral)
             } else if model.summary.monitored > 0 {
                 StatusPill("All up", systemImage: "checkmark", tone: .good)
             }

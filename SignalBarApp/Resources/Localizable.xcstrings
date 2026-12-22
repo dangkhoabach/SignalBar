@@ -10544,6 +10544,76 @@
           }
         }
       }
+    },
+    "checks" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lần kiểm tra"
+          }
+        }
+      }
+    },
+    "days before" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ngày trước"
+          }
+        }
+      }
+    },
+    "days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ngày"
+          }
+        }
+      }
+    },
+    "%" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%"
+          }
+        }
+      }
+    },
+    "0 = off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 = tắt"
+          }
+        }
+      }
+    },
+    "0 = forever" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 = giữ mãi mãi"
+          }
+        }
+      }
+    },
+    "What to read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu cần đọc"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

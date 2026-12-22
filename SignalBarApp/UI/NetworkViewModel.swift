@@ -208,10 +208,15 @@ final class NetworkViewModel {
 
     /// Subnets of this Mac's own interfaces that aren't managed yet.
     var localSuggestions: [IPv4CIDR] {
-        let managed = subnets.compactMap(\.network)
-        return LocalNetworkContext.interfaces().map(\.network).filter { candidate in
+        Self.suggestions(from: LocalNetworkContext.interfaces().map(\.network), managed: subnets.compactMap(\.network))
+    }
+
+    /// Each network once: Wi-Fi and Ethernet are often on the same one.
+    static func suggestions(from networks: [IPv4CIDR], managed: [IPv4CIDR]) -> [IPv4CIDR] {
+        var seen: Set<IPv4CIDR> = []
+        return networks.filter { candidate in
             candidate.isManageable && candidate.prefixLength >= NetworkRepository.largestPrefix
-                && !managed.contains { $0.overlaps(candidate) }
+                && !managed.contains { $0.overlaps(candidate) } && seen.insert(candidate).inserted
         }
     }
 

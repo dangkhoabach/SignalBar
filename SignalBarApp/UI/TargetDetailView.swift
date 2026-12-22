@@ -134,6 +134,11 @@ struct TargetDetailView: View {
                 }
             }
             .frame(height: 160)
+            .overlay {
+                if viewModel.chronologicalHistory.isEmpty {
+                    Text("Not checked yet").foregroundStyle(Theme.muted)
+                }
+            }
             .padding(14)
             .cardSurface()
         }

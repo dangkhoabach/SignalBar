@@ -11,6 +11,8 @@ struct DomainSummary: Equatable {
     /// Average of the latest response of every domain that is up.
     var averageMs: Double?
     var lastCheckedAt: Date?
+    /// Watched, but without a first check yet.
+    var unchecked: Int { monitored - up - down.count }
 
     init(_ overviews: [TargetOverview] = [], now: Date = Date()) {
         var responses: [Int] = []

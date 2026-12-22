@@ -310,13 +310,17 @@ struct NetworkEmptyState: View {
         } description: {
             Text("Add the subnets you manage. SignalBar finds the devices in them from this Mac, and from routers, switches and DHCP servers you add under Networks.")
         } actions: {
-            ForEach(viewModel.localSuggestions, id: \.self) { network in
-                Button("Add \(network.description) (this Mac's network)") {
-                    viewModel.save(NetworkSubnet(name: AppLocale.string("Local network"), cidr: network.description))
+            // Below each other: side by side they made the text as wide as all
+            // the buttons, more than a small window has.
+            VStack(spacing: 8) {
+                ForEach(viewModel.localSuggestions, id: \.self) { network in
+                    Button("Add \(network.description) (this Mac's network)") {
+                        viewModel.save(NetworkSubnet(name: AppLocale.string("Local network"), cidr: network.description))
+                    }
+                    .mainButton()
                 }
-                .mainButton()
+                Button("Add Subnet…", action: onAdd)
             }
-            Button("Add Subnet…", action: onAdd)
         }
     }
 }

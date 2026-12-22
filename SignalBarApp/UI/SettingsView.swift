@@ -280,7 +280,7 @@ struct SettingsView: View {
             labeledStepper(
                 "Slow response threshold",
                 value: $viewModel.settings.responseTimeAlertThresholdMs, in: 0...30000, step: 500,
-                suffix: "ms", zeroMeans: "off"
+                suffix: "ms", zeroMeans: "0 = off"
             )
         }
 
@@ -300,17 +300,17 @@ struct SettingsView: View {
             labeledStepper(
                 "CPU alert",
                 value: $viewModel.settings.remoteCPUAlertThresholdPercent, in: 0...100, step: 5,
-                suffix: "%", zeroMeans: "off"
+                suffix: "%", zeroMeans: "0 = off"
             )
             labeledStepper(
                 "RAM alert",
                 value: $viewModel.settings.remoteMemoryAlertThresholdPercent, in: 0...100, step: 5,
-                suffix: "%", zeroMeans: "off"
+                suffix: "%", zeroMeans: "0 = off"
             )
             labeledStepper(
                 "Disk alert",
                 value: $viewModel.settings.remoteDiskAlertThresholdPercent, in: 0...100, step: 5,
-                suffix: "%", zeroMeans: "off"
+                suffix: "%", zeroMeans: "0 = off"
             )
         }
 
@@ -318,7 +318,7 @@ struct SettingsView: View {
             labeledStepper(
                 "Retention",
                 value: $viewModel.settings.historyRetentionDays, in: 0...365, step: 5,
-                suffix: "days", zeroMeans: "forever"
+                suffix: "days", zeroMeans: "0 = forever"
             )
         }
     }
@@ -582,7 +582,7 @@ struct SettingsView: View {
     @ViewBuilder
     private func labeledStepper(
         _ title: LocalizedStringKey, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1,
-        suffix: String? = nil, zeroMeans: String? = nil
+        suffix: LocalizedStringKey? = nil, zeroMeans: LocalizedStringKey? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
@@ -596,7 +596,7 @@ struct SettingsView: View {
                     .labelsHidden()
             }
             if let zeroMeans, value.wrappedValue == 0 {
-                Text("0 = \(zeroMeans)")
+                Text(zeroMeans)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
