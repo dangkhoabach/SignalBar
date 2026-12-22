@@ -17,6 +17,8 @@ public struct Target: Codable, Identifiable, Equatable, Sendable {
     public var lastCheckedAt: Date?
     public var pausedUntil: Date?
     public var pausedIndefinitely: Bool
+    /// Alerts about this target are not sent. Unlike a pause, checks go on.
+    public var alertsMuted: Bool
     public var sortOrder: Int
     public var createdAt: Date
 
@@ -36,6 +38,7 @@ public struct Target: Codable, Identifiable, Equatable, Sendable {
         lastCheckedAt: Date? = nil,
         pausedUntil: Date? = nil,
         pausedIndefinitely: Bool = false,
+        alertsMuted: Bool = false,
         sortOrder: Int = 0,
         createdAt: Date = Date()
     ) {
@@ -54,6 +57,7 @@ public struct Target: Codable, Identifiable, Equatable, Sendable {
         self.lastCheckedAt = lastCheckedAt
         self.pausedUntil = pausedUntil
         self.pausedIndefinitely = pausedIndefinitely
+        self.alertsMuted = alertsMuted
         self.sortOrder = sortOrder
         self.createdAt = createdAt
     }
@@ -87,6 +91,7 @@ extension Target: FetchableRecord, MutablePersistableRecord {
         case lastCheckedAt = "last_checked_at"
         case pausedUntil = "paused_until"
         case pausedIndefinitely = "paused_indefinitely"
+        case alertsMuted = "alerts_muted"
         case sortOrder = "sort_order"
         case createdAt = "created_at"
     }

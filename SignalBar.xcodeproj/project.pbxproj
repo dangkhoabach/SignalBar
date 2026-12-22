@@ -8,8 +8,15 @@
 
 /* Begin PBXBuildFile section */
 		B1AD455BBC2F4AEF4CF1A827 /* ToolsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */; };
+		16711E779E18A8C9F3EF27BF /* DomainSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */; };
 		4F7DBBD52E5DBA59B713AEC0 /* ToolsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */; };
 		471DAA02A6EF5BA26C680E64 /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A385EADB133AF12C783AE2 /* ToolsView.swift */; };
+		1536E5C71076BB917C73AB29 /* RoutePathCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */; };
+		C5BBD1C8FCC9DADF1058C2D7 /* DownBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */; };
+		36D633E24CB099AB511BC812 /* DomainSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */; };
+		F8B7A036EF0068CF95B59E92 /* HeartbeatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C53FA80691ED841888C8178 /* HeartbeatView.swift */; };
+		D24E537E7F8B42602AEEDFD8 /* CheckBarsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2089862B49496253F6074E8 /* CheckBarsView.swift */; };
+		9AF7CE4BAC943BDB858EE699 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C10F1642CCF6E6AE7C3462 /* Theme.swift */; };
 		DB8AB93D3D3E022B8D704938 /* ConnectionViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201DD40C9745B55C5D3ED516 /* ConnectionViewModelTests.swift */; };
 		6AA5E94CEEF8A1B25CBD7149 /* FirewallViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0502227A62637C656D09F6B8 /* FirewallViewModelTests.swift */; };
 		4B42D59208C5339B9A16E7AF /* ConnectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8629430317705B886B65BD /* ConnectionViewModel.swift */; };
@@ -95,8 +102,15 @@
 
 /* Begin PBXFileReference section */
 		736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsViewModelTests.swift; sourceTree = "<group>"; };
+		E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainSummaryTests.swift; sourceTree = "<group>"; };
 		61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsViewModel.swift; sourceTree = "<group>"; };
 		E6A385EADB133AF12C783AE2 /* ToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsView.swift; sourceTree = "<group>"; };
+		46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutePathCard.swift; sourceTree = "<group>"; };
+		F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownBanner.swift; sourceTree = "<group>"; };
+		30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainSummary.swift; sourceTree = "<group>"; };
+		7C53FA80691ED841888C8178 /* HeartbeatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartbeatView.swift; sourceTree = "<group>"; };
+		B2089862B49496253F6074E8 /* CheckBarsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckBarsView.swift; sourceTree = "<group>"; };
+		F6C10F1642CCF6E6AE7C3462 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		201DD40C9745B55C5D3ED516 /* ConnectionViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionViewModelTests.swift; sourceTree = "<group>"; };
 		0502227A62637C656D09F6B8 /* FirewallViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirewallViewModelTests.swift; sourceTree = "<group>"; };
 		3E8629430317705B886B65BD /* ConnectionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionViewModel.swift; sourceTree = "<group>"; };
@@ -225,6 +239,12 @@
 			children = (
 				61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */,
 				E6A385EADB133AF12C783AE2 /* ToolsView.swift */,
+				46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */,
+				F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */,
+				30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */,
+				7C53FA80691ED841888C8178 /* HeartbeatView.swift */,
+				B2089862B49496253F6074E8 /* CheckBarsView.swift */,
+				F6C10F1642CCF6E6AE7C3462 /* Theme.swift */,
 				3E8629430317705B886B65BD /* ConnectionViewModel.swift */,
 				371A157667EE4DAF145A5455 /* ConnectionView.swift */,
 				350CFE71D6B026167273FC59 /* NetworkForms.swift */,
@@ -299,6 +319,7 @@
 			isa = PBXGroup;
 			children = (
 				736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */,
+				E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */,
 				201DD40C9745B55C5D3ED516 /* ConnectionViewModelTests.swift */,
 				0502227A62637C656D09F6B8 /* FirewallViewModelTests.swift */,
 				589E38E9F0E761328B83F45C /* NetworkViewModelTests.swift */,
@@ -452,6 +473,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B1AD455BBC2F4AEF4CF1A827 /* ToolsViewModelTests.swift in Sources */,
+				16711E779E18A8C9F3EF27BF /* DomainSummaryTests.swift in Sources */,
 				DB8AB93D3D3E022B8D704938 /* ConnectionViewModelTests.swift in Sources */,
 				6AA5E94CEEF8A1B25CBD7149 /* FirewallViewModelTests.swift in Sources */,
 				1E9EA9066B9B911332171B8E /* NetworkViewModelTests.swift in Sources */,
@@ -473,6 +495,12 @@
 			files = (
 				4F7DBBD52E5DBA59B713AEC0 /* ToolsViewModel.swift in Sources */,
 				471DAA02A6EF5BA26C680E64 /* ToolsView.swift in Sources */,
+				1536E5C71076BB917C73AB29 /* RoutePathCard.swift in Sources */,
+				C5BBD1C8FCC9DADF1058C2D7 /* DownBanner.swift in Sources */,
+				36D633E24CB099AB511BC812 /* DomainSummary.swift in Sources */,
+				F8B7A036EF0068CF95B59E92 /* HeartbeatView.swift in Sources */,
+				D24E537E7F8B42602AEEDFD8 /* CheckBarsView.swift in Sources */,
+				9AF7CE4BAC943BDB858EE699 /* Theme.swift in Sources */,
 				4B42D59208C5339B9A16E7AF /* ConnectionViewModel.swift in Sources */,
 				51C0E6BA9D9024618670F7B9 /* ConnectionView.swift in Sources */,
 				C6E8CFC47D991E83532AA91D /* NetworkForms.swift in Sources */,
@@ -611,6 +639,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SignalBarApp/SignalBarApp.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = SignalBarApp/Info.plist;
@@ -687,6 +716,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SignalBarApp/SignalBarApp.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = SignalBarApp/Info.plist;

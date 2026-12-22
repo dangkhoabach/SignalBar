@@ -33,6 +33,11 @@ final class MenuBarStatusViewModel {
     private var domainsTotal: Int?
     /// Enabled domains whose latest check failed, in the main window's order.
     private(set) var downTargets: [TargetOverview] = []
+    private(set) var summary = DomainSummary()
+    /// Every watched domain's last 24 hours as one, and since when the ones
+    /// that are down have been failing. Only read while the panel is open.
+    private(set) var day: DayTimeline?
+    private(set) var outages: [Int64: Outage] = [:]
 
     /// The Network summary line; `nil` until there is a device to count.
     private(set) var network: NetworkRepository.Summary?
@@ -52,6 +57,7 @@ final class MenuBarStatusViewModel {
         loopTask = Task { [weak self] in
             while let self, !Task.isCancelled {
                 self.refresh()
+                if StatusBarController.shared.isPanelOpen { self.refreshDay() }
                 try? await Task.sleep(nanoseconds: Self.refreshIntervalSecs * 1_000_000_000)
             }
         }
@@ -70,6 +76,8 @@ final class MenuBarStatusViewModel {
         if let targetRepo, let overview = try? targetRepo.overview() {
             let down = Self.down(in: overview)
             if down != downTargets { downTargets = down }
+            let summary = DomainSummary(overview)
+            if summary != self.summary { self.summary = summary }
         }
         if let networkRepo, let summary = try? networkRepo.summary(since: Date().addingTimeInterval(-NetworkViewModel.recentWindow)) {
             let shown = summary.devices > 0 ? summary : nil
@@ -80,6 +88,21 @@ final class MenuBarStatusViewModel {
         if inStatus != networkInStatus { networkInStatus = inStatus }
         let showsIP = (settings?.connectionPublicLookupEnabled ?? false) && (settings?.connectionPublicIPInMenuBar ?? false)
         if showsIP != showsPublicIP { showsPublicIP = showsIP }
+    }
+
+    /// What only the open panel shows; off the main thread, so opening it
+    /// never waits for the history.
+    func refreshDay() {
+        guard let targetRepo else { return }
+        let down = downTargets.map(\.id)
+        Task {
+            let loaded = await Task.detached {
+                ((try? targetRepo.dayTimelines()).flatMap { DayTimeline.combined(Array($0.values)) },
+                 try? targetRepo.outages(targetIds: down))
+            }.value
+            if loaded.0 != day { day = loaded.0 }
+            if let outages = loaded.1, outages != self.outages { self.outages = outages }
+        }
     }
 
     /// A Network problem worth the red icon: a watched device that left, or
@@ -108,12 +131,8 @@ final class MenuBarStatusViewModel {
         return "Domains: \(domainsUp)/\(domainsTotal) up"
     }
 
-    /// Drives the menu bar icon's down-state (see `StatusBarController`) — the
-    /// icon otherwise looks identical whether every domain is up or several
-    /// are down, so glancing at the menu bar alone never surfaced a problem;
-    /// this required opening the menu every time to find out.
-    var hasDownTargets: Bool {
-        guard let domainsUp, let domainsTotal else { return false }
-        return domainsUp < domainsTotal
-    }
+    /// Drives the menu bar icon's down-state (see `StatusBarController`), so
+    /// a problem shows without opening the panel. The same domains the panel
+    /// lists: a paused one, or one not checked yet, is not a problem.
+    var hasDownTargets: Bool { !downTargets.isEmpty }
 }

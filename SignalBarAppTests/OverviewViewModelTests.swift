@@ -50,4 +50,34 @@ import Testing
         let reloaded = try repo.list().first!
         #expect(!reloaded.enabled)
     }
+
+    @Test func muteTurnsAlertsOffForThatDomainOnly() throws {
+        let (viewModel, repo) = try makeViewModel()
+        let a = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
+        _ = try repo.add(NewTargetInput(name: "B", url: "https://b.com"))
+
+        viewModel.setMuted(true, id: a.id!)
+        #expect(try repo.list().map(\.alertsMuted) == [true, false])
+        viewModel.setMuted(false, id: a.id!)
+        #expect(try repo.list().map(\.alertsMuted) == [false, false])
+    }
+
+    /// A window that opens can report the page as appearing twice and then
+    /// going away once. The page is still on screen, so it keeps following
+    /// the database; only the last goodbye stops it.
+    @Test func keepsUpdatingUntilTheLastDisappearance() async throws {
+        let (viewModel, repo) = try makeViewModel()
+        viewModel.start()
+        viewModel.start()
+        viewModel.stop()
+
+        _ = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
+        for _ in 0..<100 where viewModel.overviews.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(viewModel.overviews.count == 1)
+
+        viewModel.stop()
+        _ = try repo.add(NewTargetInput(name: "B", url: "https://b.com"))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(viewModel.overviews.count == 1)
+    }
 }

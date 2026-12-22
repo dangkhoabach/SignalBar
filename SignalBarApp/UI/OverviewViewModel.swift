@@ -23,7 +23,20 @@ final class OverviewViewModel {
     private let repo: TargetRepository?
     private var observationTask: Task<Void, Never>?
 
-    var overviews: [TargetOverview] = []
+    var overviews: [TargetOverview] = [] {
+        didSet { summary = DomainSummary(overviews) }
+    }
+    private(set) var summary = DomainSummary()
+
+    /// Each domain's last 24 hours, and since when the ones that are down
+    /// have been failing.
+    private(set) var timelines: [Int64: DayTimeline] = [:]
+    private(set) var outages: [Int64: Outage] = [:]
+    /// Every watched domain's day as one, for the heartbeat.
+    private(set) var combinedTimeline: DayTimeline?
+    private var activityTask: Task<Void, Never>?
+    private var activityIsStale = false
+
     var searchText = ""
     var statusFilters: Set<TargetStatus> = []
     var selection: Set<Int64> = []
@@ -52,7 +65,14 @@ final class OverviewViewModel {
         self.repo = repo
     }
 
+    /// How many times the page has appeared without going away. When the
+    /// window opens, SwiftUI reports it as appearing twice and then
+    /// disappearing once while it stays on screen; stopping on that one
+    /// would leave the page without live updates.
+    private var viewers = 0
+
     func start() {
+        viewers += 1
         guard observationTask == nil, let repo else { return }
 
         // `ValueObservation`'s first emission always arrives asynchronously
@@ -65,6 +85,7 @@ final class OverviewViewModel {
         // A synchronous prefetch means the List already has real data on
         // its very first layout pass, so that transition never happens.
         overviews = (try? repo.overview()) ?? overviews
+        reloadActivity()
 
         observationTask = Task { [weak self] in
             guard let self else { return }
@@ -72,6 +93,7 @@ final class OverviewViewModel {
                 for try await snapshot in repo.observeOverview() {
                     guard !Task.isCancelled else { break }
                     self.overviews = snapshot
+                    self.reloadActivity()
                 }
             } catch {
                 // Observation stream failed (e.g. DB connection dropped) —
@@ -81,8 +103,40 @@ final class OverviewViewModel {
     }
 
     func stop() {
+        viewers = max(0, viewers - 1)
+        guard viewers == 0 else { return }
         observationTask?.cancel()
         observationTask = nil
+        activityTask?.cancel()
+        activityTask = nil
+    }
+
+    /// Reads the bars again, off the main thread. Checking many domains
+    /// changes the list many times in a second; the bars follow at most
+    /// every two seconds, and always once after the last change.
+    private func reloadActivity() {
+        activityIsStale = true
+        guard activityTask == nil, let repo else { return }
+        activityTask = Task { [weak self] in
+            while let self, self.activityIsStale, !Task.isCancelled {
+                self.activityIsStale = false
+                let down = self.summary.down.map(\.id)
+                let loaded = await Task.detached {
+                    (try? repo.dayTimelines(), try? repo.outages(targetIds: down))
+                }.value
+                guard !Task.isCancelled else { return }
+                self.show(timelines: loaded.0 ?? self.timelines, outages: loaded.1 ?? self.outages)
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            self?.activityTask = nil
+        }
+    }
+
+    private func show(timelines: [Int64: DayTimeline], outages: [Int64: Outage]) {
+        self.timelines = timelines
+        self.outages = outages
+        combinedTimeline = DayTimeline.combined(Array(timelines.values))
     }
 
     // MARK: - Search / filter / grouping
@@ -147,6 +201,12 @@ final class OverviewViewModel {
     func toggleEnabled(_ overview: TargetOverview) {
         guard let repo, let id = overview.target.id else { return }
         try? repo.setEnabled(ids: [id], enabled: !overview.target.enabled)
+    }
+
+    func setMuted(_ muted: Bool, id: Int64) {
+        guard let repo else { return }
+        try? repo.setAlertsMuted(id: id, muted: muted)
+        if !muted { Task { await AppScheduler.shared?.alertIfStillDown(targetId: id) } }
     }
 
     // MARK: - Pause / resume

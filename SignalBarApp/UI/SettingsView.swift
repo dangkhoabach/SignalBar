@@ -46,10 +46,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $navigationState.settingsPath) {
             mainPage
+                .pageTitle("Settings")
                 .navigationDestination(for: SettingsPage.self) { page in
                     Form { sections(for: page) }
                         .formStyle(.grouped)
-                        .navigationTitle(page.title)
+                        .pageTitle(page.title)
                 }
         }
         .onAppear { viewModel.loadIfNeeded() }
@@ -106,6 +107,7 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .tint(Theme.accentFill)
 
                 Picker("Language", selection: Binding(
                     get: { AppLocale(rawValue: languageRaw) ?? .systemDefault },
@@ -115,6 +117,7 @@ struct SettingsView: View {
                     Text("EN").tag(AppLocale.en)
                 }
                 .pickerStyle(.segmented)
+                .tint(Theme.accentFill)
             }
 
             Section("General") {
@@ -128,7 +131,7 @@ struct SettingsView: View {
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
                 }
 
                 Toggle("Enable Notifications", isOn: Binding(
@@ -174,7 +177,7 @@ struct SettingsView: View {
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
                 }
                 Text("Get notified when a domain goes down or an SSL/domain expiry is approaching.")
                     .font(.caption)
@@ -195,7 +198,7 @@ struct SettingsView: View {
                                 Text(isOn ? "On" : "Off")
                             }
                         } label: {
-                            Label(page.title, systemImage: page.systemImage)
+                            Label(AppLocale.string(page.title), systemImage: page.systemImage)
                         }
                     }
                 }
@@ -362,7 +365,7 @@ struct SettingsView: View {
                     }
                 }
                 if let outcome = viewModel.lastReportOutcome {
-                    let when = outcome.at.formatted(.relative(presentation: .named))
+                    let when = outcome.at.formatted(.relative(presentation: .named).locale(AppLocale.formatLocale))
                     if outcome.sent {
                         Label("Last report (\(outcome.label)) was sent \(when).", systemImage: "checkmark.circle")
                             .font(.caption)
@@ -370,7 +373,7 @@ struct SettingsView: View {
                     } else {
                         Label("The last report (\(outcome.label)) failed to send \(when). It will be retried.", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                     }
                 }
             }
@@ -401,7 +404,7 @@ struct SettingsView: View {
                 if let problem = viewModel.webhookURLProblem {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warning)
                 }
                 HStack {
                     if let result = viewModel.webhookTestResultMessage {
@@ -520,7 +523,7 @@ struct SettingsView: View {
             HStack {
                 Label("Verified — reports will arrive at \(viewModel.settings.smtpVerifiedEmail).", systemImage: "checkmark.seal.fill")
                     .font(.caption)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.good)
                 Spacer()
                 Button("Change…") { viewModel.forgetEmailVerification() }
                     .buttonStyle(.link)
@@ -532,11 +535,11 @@ struct SettingsView: View {
             if viewModel.settings.smtpVerifiedEmail.isEmpty {
                 Label("This address has not been verified yet, so no report can be delivered to it.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
             } else {
                 Label("The address changed since it was verified. Verify the new one, or reports will not be delivered.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
             }
 
             if viewModel.isAwaitingVerificationCode {
@@ -677,7 +680,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .checks: "Checks & Alerts"
         case .email: "Email Reports"

@@ -23,7 +23,7 @@ struct NetworkAddressesView: View {
                     NetworkEmptyState(onAdd: { isAddingSubnet = true })
                 }
             }
-            .navigationTitle("IP Addresses")
+            .pageTitle("IP Addresses")
             .navigationDestination(for: Int64.self) { NetworkDeviceDetailView(deviceID: $0) }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
@@ -41,6 +41,7 @@ struct NetworkAddressesView: View {
                         Label("List", systemImage: "list.bullet").tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .tint(Theme.accentFill)
                 }
             }
         }
@@ -103,7 +104,7 @@ struct NetworkAddressesView: View {
                             .font(.callout.monospacedDigit())
                             .frame(maxWidth: .infinity, minHeight: 30)
                             .background(row.state.color, in: RoundedRectangle(cornerRadius: 5))
-                            .foregroundStyle(row.state == .unknown || row.state == .free ? Color.secondary : Color.white)
+                            .foregroundStyle(row.state == .unknown || row.state == .free ? Theme.muted : Theme.onAccent)
                     }
                     .buttonStyle(.plain)
                     .help(tooltip(row))

@@ -183,6 +183,93 @@ private actor GatedRemoteStatsProvider: RemoteStatsProviding {
         #expect(notifications[0].title.contains("is down"))
     }
 
+    /// Mute stops both the notification and the webhook of that domain only,
+    /// and the check itself is still recorded.
+    /// An expiry that came up while its domain was muted counts as told for
+    /// that day only, so unmuting brings the reminder back the day after.
+    @Test func expiryRemindersComeBackTheDayAfter() throws {
+        let app = try makeDatabase()
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let id = try repo.add(NewTargetInput(name: "A", url: "https://a.example.com")).id!
+        let expiry = Date().addingTimeInterval(3 * 86400)
+        #expect(try repo.storeSSLStatus(targetId: id, expiryDate: expiry, thresholdDays: 14).shouldAlert)
+        #expect(try repo.storeDomainStatus(targetId: id, expiryDate: expiry, thresholdDays: 14).shouldAlert)
+        #expect(try !repo.storeSSLStatus(targetId: id, expiryDate: expiry, thresholdDays: 14).shouldAlert)
+
+        let yesterday = Date().addingTimeInterval(-86400)
+        try app.dbQueue.write { db in
+            try db.execute(sql: "UPDATE ssl_status SET last_alert_sent_at = ?", arguments: [yesterday])
+            try db.execute(sql: "UPDATE domain_status SET last_alert_sent_at = ?", arguments: [yesterday])
+        }
+        #expect(try repo.storeSSLStatus(targetId: id, expiryDate: expiry, thresholdDays: 14).shouldAlert)
+        #expect(try repo.storeDomainStatus(targetId: id, expiryDate: expiry, thresholdDays: 14).shouldAlert)
+    }
+
+    @Test func aMutedTargetIsCheckedButSendsNoAlert() async throws {
+        let app = try makeDatabase()
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let muted = try repo.add(NewTargetInput(name: "Muted", url: "http://127.0.0.1:1", checkSSL: false))
+        _ = try repo.add(NewTargetInput(name: "Loud", url: "http://127.0.0.1:2", checkSSL: false))
+        try repo.setAlertsMuted(id: muted.id!, muted: true)
+        let settingsRepo = SettingsRepository(dbQueue: app.dbQueue)
+        try settingsRepo.update({ var s = AppSettings.defaults; s.notificationsEnabled = true; s.failureAlertThreshold = 1; return s }())
+        let notifier = RecordingNotifier()
+        let webhook = RecordingWebhookSender()
+        let scheduler = Scheduler(dbQueue: app.dbQueue, notifier: notifier, reportSender: RecordingReportSender(), webhookSender: webhook)
+
+        await scheduler.tick()
+
+        #expect(await notifier.notifications.count == 1)
+        #expect(await notifier.notifications.first?.title.contains("Loud") == true)
+        #expect(await webhook.alerts.count == 1)
+        #expect(try repo.overview().allSatisfy { $0.latestCheck?.success == false })
+    }
+
+    /// Unmuting tells about a domain that went down in the meantime, once,
+    /// and says nothing about one that is up, paused or still muted.
+    @Test func unmutingTellsAboutADomainThatIsStillDown() async throws {
+        let app = try makeDatabase()
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let id = try repo.add(NewTargetInput(name: "Muted", url: "http://127.0.0.1:1", checkSSL: false)).id!
+        try repo.setAlertsMuted(id: id, muted: true)
+        let settingsRepo = SettingsRepository(dbQueue: app.dbQueue)
+        try settingsRepo.update({ var s = AppSettings.defaults; s.notificationsEnabled = true; s.failureAlertThreshold = 2; return s }())
+        let notifier = RecordingNotifier()
+        let webhook = RecordingWebhookSender()
+        let scheduler = Scheduler(dbQueue: app.dbQueue, notifier: notifier, reportSender: RecordingReportSender(), webhookSender: webhook)
+        let failed = HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 0, errorMessage: CheckFailure.timedOut.message)
+        let answered = HttpCheckOutcome(success: true, statusCode: 200, responseTimeMs: 20, errorMessage: nil)
+        func store(_ outcome: HttpCheckOutcome) throws {
+            try repo.storeCheckResult(targetId: id, outcome: outcome, responseTimeAlertThresholdMs: 0)
+        }
+
+        try store(failed)
+        try repo.setAlertsMuted(id: id, muted: false)
+        await scheduler.alertIfStillDown(targetId: id) // one failure of two
+        #expect(await notifier.notifications.isEmpty)
+
+        try repo.setAlertsMuted(id: id, muted: true)
+        try store(failed)
+        await scheduler.alertIfStillDown(targetId: id) // still muted
+        #expect(await notifier.notifications.isEmpty)
+
+        try repo.setAlertsMuted(id: id, muted: false)
+        try repo.pause(id: id, until: nil)
+        await scheduler.alertIfStillDown(targetId: id)
+        #expect(await notifier.notifications.isEmpty)
+
+        try repo.resume(id: id)
+        await scheduler.alertIfStillDown(targetId: id)
+        #expect(await notifier.notifications.count == 1)
+        #expect(await notifier.notifications.first?.title.contains("Muted") == true)
+        #expect(await notifier.notifications.first?.body == CheckFailure.timedOut.message)
+        #expect(await webhook.alerts.count == 1)
+
+        try store(answered)
+        await scheduler.alertIfStillDown(targetId: id)
+        #expect(await notifier.notifications.count == 1)
+    }
+
     @Test func tickSendsNoNotificationWhenNotificationsDisabled() async throws {
         let app = try makeDatabase()
         let targetRepo = TargetRepository(dbQueue: app.dbQueue)

@@ -176,16 +176,17 @@ public actor Scheduler {
         let route = "/targets/\(targetId)"
         switch Self.alert(success: outcome.success, transition: transition, threshold: settings.failureAlertThreshold) {
         case .down:
-            await notifyIfEnabled(.targetDown(name: target.name, error: outcome.errorMessage), route: route)
+            await notifyUnlessMuted(targetId, .targetDown(name: target.name, error: outcome.errorMessage), route: route)
         case .backUp:
-            await notifyIfEnabled(.targetBackUp(name: target.name), route: route)
+            await notifyUnlessMuted(targetId, .targetBackUp(name: target.name), route: route)
         case .slow:
-            await notifyIfEnabled(
+            await notifyUnlessMuted(
+                targetId,
                 .targetSlow(name: target.name, responseMs: outcome.responseTimeMs, thresholdMs: settings.responseTimeAlertThresholdMs),
                 route: route
             )
         case .responseTimeNormal:
-            await notifyIfEnabled(.targetResponseNormal(name: target.name), route: route)
+            await notifyUnlessMuted(targetId, .targetResponseNormal(name: target.name), route: route)
         case nil:
             break
         }
@@ -258,7 +259,7 @@ public actor Scheduler {
               let transition = try? targetRepo.storeSSLStatus(targetId: targetId, expiryDate: expiry, thresholdDays: thresholdDays)
         else { return }
         if transition.shouldAlert, let days = transition.daysRemaining {
-            await notifyIfEnabled(.sslExpiring(name: target.name, daysLeft: days), route: "/targets/\(targetId)")
+            await notifyUnlessMuted(targetId, .sslExpiring(name: target.name, daysLeft: days), route: "/targets/\(targetId)")
         }
     }
 
@@ -267,7 +268,7 @@ public actor Scheduler {
               let transition = try? targetRepo.storeDomainStatus(targetId: targetId, expiryDate: expiry, thresholdDays: thresholdDays)
         else { return }
         if transition.shouldAlert, let days = transition.daysRemaining {
-            await notifyIfEnabled(.domainExpiring(name: target.name, daysLeft: days), route: "/targets/\(targetId)")
+            await notifyUnlessMuted(targetId, .domainExpiring(name: target.name, daysLeft: days), route: "/targets/\(targetId)")
         }
     }
 
@@ -450,6 +451,22 @@ public actor Scheduler {
         case .memory: stats.memory != nil
         case .disk: stats.disk != nil
         }
+    }
+
+    /// Called once a domain is unmuted. An outage alert goes out only when
+    /// the failures reach the threshold; one that began while the domain was
+    /// muted has passed that point, and nothing more would be sent about it.
+    public func alertIfStillDown(targetId: Int64) async {
+        guard let threshold = try? settingsRepo.load().failureAlertThreshold,
+              let outage = try? targetRepo.reportedOutage(id: targetId, threshold: threshold)
+        else { return }
+        await notifyUnlessMuted(targetId, .targetDown(name: outage.name, error: outage.error), route: "/targets/\(targetId)")
+    }
+
+    /// An alert about one domain, kept quiet everywhere while it is muted.
+    private func notifyUnlessMuted(_ targetId: Int64, _ message: AlertMessage, route: String?) async {
+        guard (try? targetRepo.areAlertsMuted(id: targetId)) != true else { return }
+        await notifyIfEnabled(message, route: route)
     }
 
     private func notifyIfEnabled(_ message: AlertMessage, route: String?) async {

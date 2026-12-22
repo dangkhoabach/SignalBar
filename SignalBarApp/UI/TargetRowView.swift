@@ -1,74 +1,84 @@
 import SignalBarCore
 import SwiftUI
 
+/// One domain: its day of checks as bars, its latest answer, and how long
+/// its certificate lasts.
 struct TargetRowView: View {
     let overview: TargetOverview
+    let timeline: DayTimeline?
     let viewModel: OverviewViewModel
+    /// The list's width, which decides how much room the name gets.
+    let listWidth: CGFloat
+    /// From Settings: a certificate with this many days left is in orange.
+    let sslWarningDays: Int
     let onViewDetails: () -> Void
+
+    @Environment(\.locale) private var locale
+
+    static let height: CGFloat = 62
 
     private var status: TargetStatus { TargetStatus(overview: overview) }
     private var targetId: Int64 { overview.target.id ?? -1 }
     private var isChecking: Bool { viewModel.checkingIds.contains(targetId) }
 
     var body: some View {
-        HStack(spacing: 14) {
-            if isChecking {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(width: 10, height: 10)
-                    .accessibilityLabel("Checking")
-            } else {
-                Circle()
-                    .fill(status.color)
-                    .frame(width: 10, height: 10)
-                    .accessibilityLabel(status.localizedLabel)
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(overview.target.name)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(status == .disabled ? Theme.muted : .primary)
+                    if overview.target.alertsMuted {
+                        Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(Theme.muted)
+                            .help("Alerts are muted")
+                            .accessibilityLabel("Alerts are muted")
+                    }
+                }
+                Text(verbatim: Self.address(overview.target.url)).help(overview.target.url).font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
+            .lineLimit(1)
+            .frame(width: min(max(listWidth * 0.19, 120), 230), alignment: .leading)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(overview.target.name).font(.headline)
-                Text(overview.target.url).font(.subheadline).foregroundStyle(.secondary)
+            Group {
+                if let timeline {
+                    CheckBars(timeline: timeline)
+                } else {
+                    Color.clear.accessibilityHidden(true)
+                }
             }
+            .frame(height: 30)
 
-            Spacer(minLength: 12)
-
-            HStack(spacing: 20) {
+            VStack(alignment: .trailing, spacing: 1) {
+                latest
                 if let uptime = overview.uptime24hPct {
-                    Text("\(uptime, specifier: "%.1f")% uptime")
-                        .frame(minWidth: 90, alignment: .trailing)
-                }
-                if let responseTime = overview.latestCheck?.responseTimeMs {
-                    Text("\(responseTime)ms")
-                        .frame(minWidth: 44, alignment: .trailing)
-                }
-                if let sslExpiry = overview.sslStatus?.expiryDate {
-                    Text("SSL: \(sslExpiry.formatted(date: .abbreviated, time: .omitted))")
-                        .frame(minWidth: 120, alignment: .trailing)
+                    Text(verbatim: "\(uptime.formatted(.number.precision(.fractionLength(0...1)).rounded(rule: .down).locale(locale)))%")
+                        .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                        .help("Uptime (24h)")
                 }
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: 100, alignment: .trailing)
 
-            Text(status.localizedLabel)
-                .font(.caption.bold())
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(status.color.opacity(0.15), in: Capsule())
-                .foregroundStyle(status.color)
-                .frame(minWidth: 70)
+            certificate.frame(width: 66, alignment: .trailing)
 
-            Toggle("", isOn: Binding(
-                get: { overview.target.enabled },
-                set: { _ in viewModel.toggleEnabled(overview) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
+            Menu { actions } label: {
+                Image(systemName: "ellipsis").frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .foregroundStyle(Theme.muted)
+            .fixedSize()
+            .accessibilityLabel("More for \(overview.target.name)")
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 16)
-        // Explicit minHeight, not just vertical padding, so List has a
-        // concrete row height to lay out with on the very first frame —
-        // without it, List briefly estimates a smaller height, overlapping
-        // rows until any scroll forces a relayout with the real size.
-        .frame(minHeight: 52)
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
+        // A fixed height, so List has the row's real height on the very first
+        // frame: with an estimate, rows overlapped until a scroll laid them
+        // out again.
+        .frame(height: Self.height)
         .contentShape(Rectangle())
         // `.simultaneousGesture`, not `.gesture`/`.onTapGesture(count: 2)`:
         // the latter is *exclusive* and forces SwiftUI to make List's own
@@ -79,29 +89,90 @@ struct TargetRowView: View {
         // it for priority, so a single click still selects immediately and
         // a second one additionally opens the detail view.
         .simultaneousGesture(TapGesture(count: 2).onEnded { onViewDetails() })
-        .contextMenu {
-            Button("View Details") { onViewDetails() }
-            Button("Check Now") { viewModel.checkNow(id: targetId) }
-                .disabled(isChecking)
-            Menu("Pause") {
-                Button("30 minutes") { viewModel.pause(id: targetId, duration: 30 * 60) }
-                Button("1 hour") { viewModel.pause(id: targetId, duration: 60 * 60) }
-                Button("4 hours") { viewModel.pause(id: targetId, duration: 4 * 60 * 60) }
-                Button("24 hours") { viewModel.pause(id: targetId, duration: 24 * 60 * 60) }
-                Button("Indefinitely") { viewModel.pause(id: targetId, duration: nil) }
+        .contextMenu { actions }
+    }
+
+    /// Without the "https://" nearly every address has; "http://" stays, as it
+    /// says the domain is watched without encryption.
+    nonisolated static func address(_ url: String) -> String {
+        guard url.lowercased().hasPrefix("https://") else { return url }
+        let rest = url.dropFirst(8)
+        return String(rest.hasSuffix("/") ? rest.dropLast() : rest)
+    }
+
+    /// The latest answer, or the word for why there is none.
+    @ViewBuilder
+    private var latest: some View {
+        if isChecking {
+            ProgressView().controlSize(.small).accessibilityLabel("Checking")
+        } else {
+            Group {
+                if status == .up, let ms = overview.latestCheck?.responseTimeMs {
+                    Text(verbatim: "\(ms) ms").accessibilityLabel(Text(status.localizedLabel) + Text(verbatim: ", \(ms) ms"))
+                } else {
+                    Text(status.localizedLabel).foregroundStyle(status == .up ? Color.primary : status.color)
+                }
             }
-            if overview.target.isPaused() {
-                Button("Resume") { viewModel.resume(id: targetId) }
-            }
-            Menu("Tools") {
-                Button("Ping") { AppNavigationState.shared.openTool(.ping, target: ToolTarget.host(from: overview.target.url)) }
-                Button("Traceroute") { AppNavigationState.shared.openTool(.traceroute, target: ToolTarget.host(from: overview.target.url)) }
-                Button("Check HTTP") { AppNavigationState.shared.openTool(.http, target: overview.target.url) }
-                Button("DNS Lookup") { AppNavigationState.shared.openTool(.dns, target: ToolTarget.host(from: overview.target.url)) }
-                Button("Whois") { AppNavigationState.shared.openTool(.whois, target: ToolTarget.host(from: overview.target.url)) }
-            }
-            Button("Edit…") { viewModel.editingTarget = overview.target }
-            Button(role: .destructive) { viewModel.pendingDeleteId = targetId } label: { Text("Delete") }
+            .font(.system(size: 15, weight: .semibold))
         }
+    }
+
+    @ViewBuilder
+    private var certificate: some View {
+        if let expiry = overview.sslStatus?.expiryDate {
+            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()),
+                                                       to: Calendar.current.startOfDay(for: expiry)).day ?? 0
+            let isUrgent = days <= sslWarningDays
+            VStack(alignment: .trailing, spacing: 1) {
+                Text("\(days) d")
+                    .font(.system(size: 13, weight: isUrgent ? .semibold : .regular))
+                    .foregroundStyle(days < 0 ? Theme.bad : isUrgent ? Theme.warning : Theme.text2)
+                Text(days < 0 ? "SSL expired" : "SSL left").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .help("SSL: \(AppLocale.date(expiry, .abbreviated, time: .omitted))")
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(verbatim: "—").foregroundStyle(Theme.muted)
+                .help("No SSL certificate read")
+                .accessibilityLabel("No SSL certificate read")
+        }
+    }
+
+    /// The same actions in the ⋯ menu and on a right click.
+    @ViewBuilder
+    private var actions: some View {
+        Button("View Details") { onViewDetails() }
+        Button("Check Now") { viewModel.checkNow(id: targetId) }
+            .disabled(isChecking)
+        Divider()
+        if overview.target.alertsMuted {
+            Button("Unmute Alerts") { viewModel.setMuted(false, id: targetId) }
+        } else {
+            Button("Mute Alerts") { viewModel.setMuted(true, id: targetId) }
+        }
+        Menu("Pause") {
+            Button("30 minutes") { viewModel.pause(id: targetId, duration: 30 * 60) }
+            Button("1 hour") { viewModel.pause(id: targetId, duration: 60 * 60) }
+            Button("4 hours") { viewModel.pause(id: targetId, duration: 4 * 60 * 60) }
+            Button("24 hours") { viewModel.pause(id: targetId, duration: 24 * 60 * 60) }
+            Button("Indefinitely") { viewModel.pause(id: targetId, duration: nil) }
+        }
+        if overview.target.isPaused() {
+            Button("Resume") { viewModel.resume(id: targetId) }
+        }
+        Button(overview.target.enabled ? "Disable" : "Enable") { viewModel.toggleEnabled(overview) }
+        Menu("Tools") {
+            Button("Ping") { AppNavigationState.shared.openTool(.ping, target: ToolTarget.host(from: overview.target.url)) }
+            Button("Traceroute") { AppNavigationState.shared.openTool(.traceroute, target: ToolTarget.host(from: overview.target.url)) }
+            Button("Check HTTP") { AppNavigationState.shared.openTool(.http, target: overview.target.url) }
+            Button("DNS Lookup") { AppNavigationState.shared.openTool(.dns, target: ToolTarget.host(from: overview.target.url)) }
+            Button("Whois") { AppNavigationState.shared.openTool(.whois, target: ToolTarget.host(from: overview.target.url)) }
+        }
+        Divider()
+        Button("Edit…") { viewModel.editingTarget = overview.target }
+        Button(role: .destructive) { viewModel.pendingDeleteId = targetId } label: { Text("Delete") }
     }
 }

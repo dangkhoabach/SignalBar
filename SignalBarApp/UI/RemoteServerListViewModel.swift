@@ -45,7 +45,14 @@ final class RemoteServerListViewModel {
     /// Same shape as `OverviewViewModel.start()`, including the synchronous
     /// prefetch: `ValueObservation`'s first emission is always async, so
     /// without it the list renders empty for a beat and then jumps to N rows.
+    /// How many times the page has appeared without going away. When the
+    /// window opens, SwiftUI reports it as appearing twice and then
+    /// disappearing once while it stays on screen; stopping on that one
+    /// would leave the page without live updates.
+    private var viewers = 0
+
     func start() {
+        viewers += 1
         guard observationTask == nil, let repo else { return }
         servers = (try? repo.list()) ?? servers
 
@@ -64,6 +71,8 @@ final class RemoteServerListViewModel {
     }
 
     func stop() {
+        viewers = max(0, viewers - 1)
+        guard viewers == 0 else { return }
         observationTask?.cancel()
         observationTask = nil
     }

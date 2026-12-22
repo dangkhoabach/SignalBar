@@ -397,6 +397,12 @@ public struct AppDatabase: Sendable {
                 """)
         }
 
+        // Mute for one domain: it is still checked and still shown as down,
+        // but its alerts stay quiet until it is unmuted.
+        migrator.registerMigration("v8_targetMute") { db in
+            try db.addColumnIfMissing(table: "targets", column: "alerts_muted", type: "INTEGER NOT NULL DEFAULT 0")
+        }
+
         return migrator
     }
 }

@@ -29,6 +29,11 @@ struct RemoteServerDetailView: View {
     @State private var firewall = FirewallViewModel()
     @State private var isEditingServer = false
     @State private var logFilter = ""
+    @State private var width: CGFloat = 1000
+
+    /// Below this the segmented control would go into the toolbar's » menu,
+    /// so the tabs become a pop-up menu that always shows the current one.
+    private static let segmentsWidth: CGFloat = 740
 
     var body: some View {
         Group {
@@ -38,23 +43,23 @@ struct RemoteServerDetailView: View {
                         isEditingServer = true
                     }
                     Divider()
+                    // `minHeight: 0`: a tab whose own minimum is taller than the
+                    // smallest window would push the whole window's content up.
                     tabContent(server)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
                 }
-                .navigationTitle(server.name)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .pageTitle(verbatim: server.name)
                 // `.principal` gets the segmented control the native toolbar
                 // pill (Liquid Glass on macOS 26+), like the app's other
                 // toolbar-hosted controls.
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Picker("", selection: $selectedTab) {
-                            ForEach(DetailTab.allCases) { tab in
-                                Text(tab.title).tag(tab)
-                            }
+                        if width < Self.segmentsWidth {
+                            tabPicker.pickerStyle(.menu)
+                        } else {
+                            tabPicker.pickerStyle(.segmented)
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
                         tabActions
@@ -106,6 +111,16 @@ struct RemoteServerDetailView: View {
             Button("Confirm", role: .destructive) { viewModel.confirmPendingAction() }
             Button("Cancel", role: .cancel) { viewModel.pendingAction = nil }
         }
+    }
+
+    private var tabPicker: some View {
+        Picker("Section", selection: $selectedTab) {
+            ForEach(DetailTab.allCases) { tab in
+                Text(tab.title).tag(tab)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -344,16 +359,34 @@ struct RemoteServerDetailView: View {
         .frame(minWidth: 220, idealWidth: 260, maxWidth: 360)
     }
 
+    /// The open file and its controls in one row, or in two when the path
+    /// would squeeze the controls.
+    private func fileBar(_ path: String, isEdited: Bool = false, @ViewBuilder controls: () -> some View) -> some View {
+        let name = HStack(spacing: 8) {
+            Text(verbatim: path).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            if isEdited { StatusPill("Edited", systemImage: "pencil", tone: .warning) }
+        }
+        let buttons = HStack(spacing: 8) { controls() }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                name
+                Spacer()
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                name
+                buttons
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder
     private var configEditor: some View {
         if let path = viewModel.openConfigPath {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Text(verbatim: path).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                    if viewModel.hasUnsavedConfig {
-                        StatusPill("Edited", systemImage: "pencil", tone: .warning)
-                    }
-                    Spacer()
+                fileBar(path, isEdited: viewModel.hasUnsavedConfig) {
                     // Left to right in the order they are used.
                     Button("Save", systemImage: "square.and.arrow.down") { viewModel.saveConfig() }
                         .disabled(viewModel.isLoadingConfig || !viewModel.hasUnsavedConfig || viewModel.isRunning("writeFile(\(path))"))
@@ -362,11 +395,10 @@ struct RemoteServerDetailView: View {
                         .disabled(viewModel.hasUnsavedConfig || viewModel.isRunning(RemoteAction.nginxTest.logName))
                         .help(viewModel.hasUnsavedConfig ? "Save first: nginx tests the file on the server" : "Check the saved configuration with nginx -t")
                     Button("Reload", systemImage: "arrow.clockwise") { viewModel.requestReload() }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(viewModel.nginxTestPassed != true || viewModel.hasUnsavedConfig)
                         .help(viewModel.nginxTestPassed == true ? "Apply this configuration now" : "Run Test successfully first")
                 }
-                .padding(10)
                 Text("Save, then Test, then Reload: nginx reloads only a configuration that passed its test.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -387,14 +419,14 @@ struct RemoteServerDetailView: View {
                     Divider()
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: viewModel.nginxTestPassed == true ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                            .foregroundStyle(viewModel.nginxTestPassed == true ? .green : .red)
+                            .foregroundStyle(viewModel.nginxTestPassed == true ? Theme.good : Theme.bad)
                         Text(output)
                             .font(.caption.monospaced())
                             .textSelection(.enabled)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background((viewModel.nginxTestPassed == true ? Color.green : Color.red).opacity(0.06))
+                    .background((viewModel.nginxTestPassed == true ? Theme.good : Theme.bad).opacity(0.06))
                 }
             }
         } else {
@@ -437,24 +469,22 @@ struct RemoteServerDetailView: View {
     private var logViewer: some View {
         if let path = viewModel.selectedLogPath {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    Text(verbatim: path).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                    Spacer()
+                fileBar(path) {
                     TextField("Filter", text: $logFilter, prompt: Text("Show lines containing…"))
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
-                        .frame(maxWidth: 200)
+                        .frame(minWidth: 80, idealWidth: 200, maxWidth: 200)
                     Picker("Lines", selection: $viewModel.logLineCount) {
                         Text(verbatim: "50").tag(50)
                         Text(verbatim: "100").tag(100)
                         Text(verbatim: "500").tag(500)
                     }
                     .pickerStyle(.segmented)
+                    .tint(Theme.accentFill)
                     .fixedSize()
                     .help("How many of the last lines to read")
                     .onChange(of: viewModel.logLineCount) { _, _ in viewModel.refreshLog() }
                 }
-                .padding(10)
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -493,7 +523,7 @@ struct RemoteServerDetailView: View {
                 if let error = viewModel.statsErrorMessage {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.bad)
                 }
 
                 if statsLoaded {
@@ -559,7 +589,7 @@ struct RemoteServerDetailView: View {
             if let ioWait = viewModel.cpuUsage?.ioWaitPercent, ioWait >= 1 {
                 Text("I/O wait \(Int(ioWait.rounded()))%")
                     .font(.caption)
-                    .foregroundStyle(ioWait >= 50 ? .orange : .secondary)
+                    .foregroundStyle(ioWait >= 50 ? Theme.warning : .secondary)
             }
         }
     }
@@ -613,9 +643,9 @@ struct RemoteServerDetailView: View {
     }
 
     private func statBarColor(_ percent: Double) -> Color {
-        if percent >= 90 { return .red }
-        if percent >= 70 { return .yellow }
-        return .blue
+        if percent >= 90 { return Theme.bad }
+        if percent >= 70 { return Theme.warning }
+        return Theme.accent
     }
 
     @ViewBuilder
@@ -680,7 +710,7 @@ struct RemoteServerDetailView: View {
         let succeeded = entry.exitCode == 0
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: succeeded ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(succeeded ? .green : .red)
+                .foregroundStyle(succeeded ? Theme.good : Theme.bad)
                 .font(.title3)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -693,7 +723,7 @@ struct RemoteServerDetailView: View {
                     Text(entry.executedAt, format: .relative(presentation: .named))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .help(entry.executedAt.formatted(date: .abbreviated, time: .standard))
+                        .help(AppLocale.date(entry.executedAt, .abbreviated, time: .standard))
                 }
                 if let excerpt = entry.outputExcerpt, !excerpt.isEmpty {
                     Text(excerpt)

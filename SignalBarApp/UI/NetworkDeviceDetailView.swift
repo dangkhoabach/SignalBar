@@ -24,7 +24,7 @@ struct NetworkDeviceDetailView: View {
         Group {
             if let device, draft != nil {
                 form(device)
-                    .navigationTitle(device.name)
+                    .pageTitle(verbatim: device.name)
             } else {
                 ContentUnavailableView("Device not found", systemImage: "questionmark.circle",
                                        description: Text("It was deleted or merged into another device."))
@@ -136,9 +136,9 @@ struct NetworkDeviceDetailView: View {
                 }
                 TextField("Notes", text: Binding(get: { draft?.notes ?? "" }, set: { binding(\.notes).wrappedValue = $0 }), axis: .vertical)
                     .lineLimit(2...6)
-                Toggle("Watch: alert when it leaves the network or comes back", isOn: binding(\.isWatched))
-                Toggle("Hide from the device list", isOn: binding(\.isIgnored))
-                Toggle("Its address is shared on purpose (VRRP, cluster): no conflict alerts", isOn: binding(\.ignoreConflicts))
+                Toggle("Watch: alert when it leaves the network or comes back", isOn: binding(\.isWatched)).tint(Theme.accentFill)
+                Toggle("Hide from the device list", isOn: binding(\.isIgnored)).tint(Theme.accentFill)
+                Toggle("Its address is shared on purpose (VRRP, cluster): no conflict alerts", isOn: binding(\.ignoreConflicts)).tint(Theme.accentFill)
             }
 
             Section("Actions") {
@@ -188,7 +188,7 @@ struct NetworkDeviceDetailView: View {
             Section("Address history") {
                 ForEach(history, id: \.rowKey) { entry in
                     LabeledContent(entry.ip) {
-                        Text(verbatim: "\(entry.firstSeenAt.formatted(date: .abbreviated, time: .shortened)) – \(entry.lastSeenAt.formatted(date: .abbreviated, time: .shortened))")
+                        Text(verbatim: "\(AppLocale.date(entry.firstSeenAt, .abbreviated, time: .shortened)) – \(AppLocale.date(entry.lastSeenAt, .abbreviated, time: .shortened))")
                             .foregroundStyle(.secondary)
                     }
                 }

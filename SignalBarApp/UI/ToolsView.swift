@@ -15,6 +15,7 @@ struct ToolsView: View {
                     ForEach(NetworkTool.allCases) { tool in Text(verbatim: AppLocale.string(tool.title)).tag(tool) }
                 }
                 .pickerStyle(.segmented)
+                .tint(Theme.accentFill)
                 .labelsHidden()
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -32,7 +33,7 @@ struct ToolsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .navigationTitle("Tools")
+            .pageTitle("Tools")
             .toolbar {
                 ToolbarItem {
                     Button {
@@ -79,6 +80,7 @@ private struct ToolInputRow<Options: View>: View {
             } else {
                 Button(runTitle, action: run)
                     .keyboardShortcut(.defaultAction)
+                    .tint(Theme.accentFill)
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || isRunning)
             }
             if isRunning { ProgressView().controlSize(.small) }
@@ -94,7 +96,7 @@ private struct ToolError: View {
     var body: some View {
         if let message {
             Label(message, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
@@ -161,7 +163,7 @@ private struct PingToolView: View {
                     StatTile(title: "Address", value: target.description)
                     StatTile(title: "Sent", value: "\(stats.sent)")
                     StatTile(title: "Received", value: "\(stats.received)")
-                    StatTile(title: "Loss", value: String(format: "%.0f%%", stats.lossPercent), tint: stats.lossPercent > 0 ? .orange : .primary)
+                    StatTile(title: "Loss", value: String(format: "%.0f%%", stats.lossPercent), tint: stats.lossPercent > 0 ? Theme.warning : .primary)
                     StatTile(title: "Min / Avg / Max", value: "\(ms(stats.minimum)) / \(ms(stats.average)) / \(ms(stats.maximum))")
                     StatTile(title: "Std. dev.", value: ms(stats.standardDeviation))
                     Spacer()
@@ -179,9 +181,9 @@ private struct PingToolView: View {
                         if let value = reply.milliseconds {
                             Text(verbatim: ms(value)).monospacedDigit()
                         } else if let problem = reply.problem {
-                            Text(LocalizedStringKey(problem)).foregroundStyle(.orange)
+                            Text(LocalizedStringKey(problem)).foregroundStyle(Theme.warning)
                         } else {
-                            Text("Timed out").foregroundStyle(.orange)
+                            Text("Timed out").foregroundStyle(Theme.warning)
                         }
                     }
                     .width(min: 90, ideal: 160)
@@ -200,7 +202,7 @@ private struct PingToolView: View {
                         .lineStyle(StrokeStyle(lineWidth: 2))
                 } else {
                     RuleMark(x: .value("Ping", reply.sequence))
-                        .foregroundStyle(.orange.opacity(0.35))
+                        .foregroundStyle(Theme.warning.opacity(0.35))
                 }
             }
         }
@@ -224,7 +226,7 @@ private struct TraceToolView: View {
             ToolInputRow(placeholder: "Host name or IP address", text: $model.traceHost, isRunning: model.isTracing,
                          runTitle: "Trace", run: model.startTrace, stop: model.stopTrace) {
                 FamilyPicker(preference: $model.tracePreference)
-                Toggle("Keep running (MTR)", isOn: $model.traceContinuous)
+                Toggle("Keep running (MTR)", isOn: $model.traceContinuous).tint(Theme.accentFill)
                     .help("Send a round every second until stopped, to see which hop loses packets over time")
             }
             ToolError(message: model.traceError)
@@ -234,7 +236,7 @@ private struct TraceToolView: View {
                     if model.trace.reachedDestination {
                         Text("· reached in \(model.trace.destinationTTL ?? 0) hops").foregroundStyle(.secondary)
                     } else if !model.isTracing, model.trace.rounds > 0 {
-                        Text("· the destination didn't answer").foregroundStyle(.orange)
+                        Text("· the destination didn't answer").foregroundStyle(Theme.warning)
                     }
                     Text("· \(model.trace.rounds) rounds").foregroundStyle(.secondary)
                     Spacer()
@@ -247,7 +249,7 @@ private struct TraceToolView: View {
                     TableColumn("Host") { hop in hostCell(hop) }.width(min: 220, ideal: 330)
                     TableColumn("Loss") { hop in
                         Text(verbatim: String(format: "%.0f%%", hop.lossPercent)).monospacedDigit()
-                            .foregroundStyle(hop.lossPercent >= 100 ? Color.secondary : hop.lossPercent > 0 ? .orange : .primary)
+                            .foregroundStyle(hop.lossPercent >= 100 ? Color.secondary : hop.lossPercent > 0 ? Theme.warning : .primary)
                     }
                     .width(50)
                     TableColumn("Last") { Text(verbatim: ms($0.last)).monospacedDigit() }.width(56)
@@ -274,7 +276,7 @@ private struct TraceToolView: View {
                 ForEach(hop.addresses, id: \.self) { address in
                     HStack(spacing: 6) {
                         Text(verbatim: model.hopNames[address] ?? address.description).lineLimit(1)
-                        if hop.unreachable { Text("unreachable").foregroundStyle(.orange) }
+                        if hop.unreachable { Text("unreachable").foregroundStyle(Theme.warning) }
                     }
                     let details = [model.hopNames[address] == nil ? nil : address.description, model.hopNetworks[address]].compactMap { $0 }
                     if !details.isEmpty {
@@ -324,7 +326,7 @@ private struct DNSToolView: View {
                         TextField("Server IP", text: $model.dnsCustomServer).textFieldStyle(.roundedBorder).frame(width: 130)
                     }
                 }
-                Toggle("Compare servers", isOn: $model.dnsCompare)
+                Toggle("Compare servers", isOn: $model.dnsCompare).tint(Theme.accentFill)
                     .help("Ask this Mac's DNS server, Cloudflare, Google and Quad9 at once")
             }
             Divider()
@@ -345,8 +347,8 @@ private struct DNSToolView: View {
                 Text(verbatim: "\(run.label) · \(run.server)").font(.headline)
                 if let result = run.result {
                     Text(verbatim: result.rcodeName).font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
-                        .background((result.rcode == 0 ? Color.green : .orange).opacity(0.15), in: Capsule())
-                        .foregroundStyle(result.rcode == 0 ? Color.green : .orange)
+                        .background((result.rcode == 0 ? Theme.good : Theme.warning).opacity(0.15), in: Capsule())
+                        .foregroundStyle(result.rcode == 0 ? Theme.good : Theme.warning)
                     Text(verbatim: ms(result.milliseconds)).foregroundStyle(.secondary)
                     if result.authoritative { Text("authoritative").foregroundStyle(.secondary) }
                     if result.usedTCP { Text(verbatim: "TCP").foregroundStyle(.secondary) }
@@ -355,7 +357,7 @@ private struct DNSToolView: View {
                 }
             }
             if let error = run.error {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
             } else if let result = run.result {
                 if result.answers.isEmpty {
                     Text(result.rcode == 3 ? "The name doesn't exist." : "No records of this type.").foregroundStyle(.secondary)
@@ -407,7 +409,7 @@ private struct PortsToolView: View {
                     Text(verbatim: "\(model.portHost) (\(target))").font(.headline)
                     Text("\(open) open · \(model.portResults.count) of \(model.portsTotal) checked").foregroundStyle(.secondary)
                     Spacer()
-                    Toggle("Open only", isOn: $model.showsOnlyOpenPorts)
+                    Toggle("Open only", isOn: $model.showsOnlyOpenPorts).tint(Theme.accentFill)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
@@ -418,7 +420,7 @@ private struct PortsToolView: View {
                         .width(min: 90, ideal: 160)
                     TableColumn("State") { result in
                         switch result.state {
-                        case .open: Text("Open").foregroundStyle(.green)
+                        case .open: Text("Open").foregroundStyle(Theme.good)
                         case .closed: Text("Closed").foregroundStyle(.secondary)
                         case .filtered: Text("No answer").foregroundStyle(.secondary)
                         }
@@ -469,7 +471,7 @@ private struct HTTPToolView: View {
         VStack(spacing: 0) {
             ToolInputRow(placeholder: "https://example.com", text: $model.httpURL, isRunning: model.isCheckingHTTP,
                          runTitle: "Check", run: model.runHTTPCheck) {
-                Toggle("Follow redirects", isOn: $model.followRedirects)
+                Toggle("Follow redirects", isOn: $model.followRedirects).tint(Theme.accentFill)
             }
             ToolError(message: model.httpError)
             Divider()
@@ -495,10 +497,10 @@ private struct HTTPToolView: View {
                 if let status = result.status {
                     Text(verbatim: "\(status) \(HTTPToolReason.phrase(status))")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(status < 300 ? Color.green : status < 400 ? .blue : .orange)
+                        .foregroundStyle(status < 300 ? Theme.good : status < 400 ? Theme.accent : Theme.warning)
                 }
                 if let error = result.error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
@@ -566,7 +568,7 @@ private struct HTTPToolView: View {
                     if let end = certificate.notAfter {
                         let days = Int(end.timeIntervalSinceNow / 86_400)
                         Text("Valid until \(end, format: .dateTime.day().month().year()) (\(days) days)")
-                            .foregroundStyle(days < 0 ? .red : days < 14 ? .orange : .secondary)
+                            .foregroundStyle(days < 0 ? Theme.bad : days < 14 ? Theme.warning : .secondary)
                     }
                     if !certificate.dnsNames.isEmpty {
                         Text(verbatim: certificate.dnsNames.prefix(12).joined(separator: ", ") + (certificate.dnsNames.count > 12 ? "…" : ""))
@@ -627,7 +629,7 @@ private struct WakeToolView: View {
             }
             if let message = model.wakeMessage {
                 Label(message, systemImage: model.wakeFailed ? "exclamationmark.triangle" : "checkmark.circle")
-                    .foregroundStyle(model.wakeFailed ? .orange : .secondary)
+                    .foregroundStyle(model.wakeFailed ? Theme.warning : .secondary)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
             }

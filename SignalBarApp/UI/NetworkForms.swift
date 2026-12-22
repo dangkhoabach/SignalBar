@@ -194,7 +194,7 @@ struct NetworkSourceFormView: View {
         }
         TextField("Lease file", text: Binding(get: { draft.leasePath ?? "" }, set: { draft.leasePath = $0 }))
         if viewModel.remoteServers.isEmpty {
-            Text("Add the DHCP server in the Server Manager first.").font(.caption).foregroundStyle(.orange)
+            Text("Add the DHCP server in the Server Manager first.").font(.caption).foregroundStyle(Theme.warning)
         }
     }
 
@@ -206,10 +206,11 @@ struct NetworkSourceFormView: View {
                 Text(verbatim: "SNMPv2c").tag(SNMPCredentials.Version.v2c)
             }
             .pickerStyle(.segmented)
+            .tint(Theme.accentFill)
             if draft.snmpVersion == .v2c {
                 SecureField("Community", text: $community, prompt: Text(secretPrompt(.snmpCommunity)))
                 Label("v2c sends the community in clear text. Prefer v3 where the device supports it.", systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.warning)
             } else {
                 TextField("User", text: Binding(get: { draft.username ?? "" }, set: { draft.username = $0 }))
                 Picker("Authentication", selection: $draft.authProtocol) {

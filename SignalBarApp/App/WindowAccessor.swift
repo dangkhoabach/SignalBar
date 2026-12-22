@@ -25,15 +25,13 @@ final class HideInsteadOfCloseDelegate: NSObject, NSWindowDelegate {
     }
 }
 
-/// SwiftUI's `WindowGroup` has no direct API to intercept close behavior or
-/// hide the title text — this reaches into AppKit once via
+/// SwiftUI's `WindowGroup` has no direct API to intercept close behavior —
+/// this reaches into AppKit once via
 /// `NSViewRepresentable` to grab the window and configure both. Ported from
 /// MediaCatch's `WindowAccessor` (`native/MediaCatchApp/App/
-/// WindowAccessor.swift`), which already solved the "SignalBar" title bar
-/// text the user didn't want — `titleVisibility = .hidden` alone leaves an
-/// empty gray strip above the toolbar, so it's paired with
-/// `titlebarAppearsTransparent` and `.fullSizeContentView` (same as
-/// Downloader) to let the toolbar sit flush at the very top instead.
+/// WindowAccessor.swift`): `titlebarAppearsTransparent` and
+/// `.fullSizeContentView` let the toolbar sit flush at the very top. The
+/// title is the page's own, set by each page.
 struct WindowAccessor: NSViewRepresentable {
     let delegate: HideInsteadOfCloseDelegate
 
@@ -43,8 +41,8 @@ struct WindowAccessor: NSViewRepresentable {
             guard let window = view.window else { return }
             window.delegate = delegate
             window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
             window.styleMask.insert(.fullSizeContentView)
+            window.backgroundColor = Theme.windowNSColor
         }
         return view
     }

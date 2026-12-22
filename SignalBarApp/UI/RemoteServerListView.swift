@@ -18,7 +18,7 @@ struct RemoteServerListView: View {
                         description: "Add a server to manage nginx, systemd services, logs, the firewall and stats over SSH."
                     ) {
                         Button("Add Server…") { viewModel.isPresentingAddSheet = true }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                     }
                 } else if viewModel.groupedServers.isEmpty {
                     ContentUnavailableView.search(text: viewModel.searchText)
@@ -26,7 +26,7 @@ struct RemoteServerListView: View {
                     List {
                         ForEach(viewModel.groupedServers, id: \.group) { entry in
                             Section {
-                                ForEach(entry.items) { server in
+                                ForEach(Array(entry.items.enumerated()), id: \.element.id) { index, server in
                                     RemoteServerRowView(
                                         server: server,
                                         isTesting: server.id.map { viewModel.testingServerIds.contains($0) } ?? false,
@@ -37,16 +37,18 @@ struct RemoteServerListView: View {
                                         onEdit: { viewModel.editingServer = server },
                                         onDelete: { viewModel.pendingDeleteId = server.id }
                                     )
+                                    .cardRow(isFirst: index == 0, isLast: index == entry.items.count - 1)
                                 }
                             } header: {
-                                Text(entry.group) + Text(" (\(entry.items.count))").foregroundStyle(.tertiary)
+                                CardHeader(title: Text(entry.group), count: entry.items.count)
                             }
                         }
                     }
                     .listStyle(.inset)
+                    .themedPage()
                 }
             }
-            .navigationTitle("Server Manager")
+            .pageTitle("Server Manager")
             .navigationDestination(for: Int64.self) { serverId in
                 RemoteServerDetailView(serverId: serverId)
             }
@@ -90,7 +92,7 @@ struct RemoteServerListView: View {
         // Clicking a resource alert opens that server. Mirrors how
         // OverviewView consumes pendingDetailTargetID: the NavigationPath
         // lives here, so the navigation state can only ask, not push.
-        .onChange(of: navigationState.pendingDetailServerID) { _, newValue in
+        .onChange(of: navigationState.pendingDetailServerID, initial: true) { _, newValue in
             guard let serverId = newValue else { return }
             navigationPath.append(serverId)
             navigationState.pendingDetailServerID = nil
@@ -162,17 +164,27 @@ struct RemoteServerRowView: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
 
+    private var name: some View { Text(server.name).font(.headline).lineLimit(1) }
+
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "server.rack")
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .frame(width: 32, height: 32)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
+                .background(Theme.well, in: RoundedRectangle(cornerRadius: 7))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(server.name).font(.headline).lineLimit(1)
-                    ServerBadges(server: server)
+                // The name comes first: badges that don't fit beside it go
+                // under it instead of squeezing it out.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        name
+                        ServerBadges(server: server)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        name
+                        ServerBadges(server: server)
+                    }
                 }
                 Text(verbatim: "\(server.username)@\(server.host):\(server.port)")
                     .font(.caption.monospaced())
@@ -185,7 +197,7 @@ struct RemoteServerRowView: View {
                         Image(systemName: testPassed ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     }
                     .font(.caption)
-                    .foregroundStyle(testPassed ? .green : .red)
+                    .foregroundStyle(testPassed ? Theme.good : Theme.bad)
                 }
             }
             Spacer(minLength: 8)
@@ -204,7 +216,9 @@ struct RemoteServerRowView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
-        .padding(.vertical, 5)
+        .padding(.leading, 16)
+        .padding(.trailing, 18)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpenDetail)
         .contextMenu {

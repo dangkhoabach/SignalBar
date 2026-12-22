@@ -4,20 +4,48 @@ import SwiftUI
 struct OverviewView: View {
     @Bindable private var viewModel = OverviewViewModel.shared
     @Bindable private var navigationState = AppNavigationState.shared
+    @Bindable private var settings = SettingsViewModel.shared
     @State private var navigationPath = NavigationPath()
     @State private var renamingGroup: String?
     @State private var renameText = ""
     @State private var prefill: AppNavigationState.Prefill?
+    @State private var listWidth: CGFloat = 800
+
+    /// Past this many, the rest are one click away: with a whole network
+    /// down, a banner for each would push the list out of the window.
+    private static let bannerLimit = 3
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
             List(selection: $viewModel.selection) {
+                if !viewModel.overviews.isEmpty {
+                    DomainsHero(viewModel: viewModel, width: listWidth)
+                        .pageRow(top: 0, bottom: 14)
+                }
+                // Its own kind of id: with the domain's, List takes the banner and
+                // the domain's row further down for one and the same.
+                ForEach(viewModel.summary.down.prefix(Self.bannerLimit), id: \.bannerID) { overview in
+                    DownBanner(overview: overview, outage: viewModel.outages[overview.id], viewModel: viewModel) {
+                        navigationPath.append(overview.id)
+                    }
+                    .pageRow(top: 0, bottom: 8)
+                }
+                if viewModel.summary.down.count > Self.bannerLimit {
+                    Button("Show All \(viewModel.summary.down.count) That Are Down") { viewModel.statusFilters = [.down] }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                        .pageRow(top: 0, bottom: 8)
+                }
                 ForEach(viewModel.filteredGroups, id: \.group) { entry in
                     Section {
-                        ForEach(entry.items) { overview in
-                            TargetRowView(overview: overview, viewModel: viewModel) {
+                        ForEach(Array(entry.items.enumerated()), id: \.element.id) { index, overview in
+                            TargetRowView(overview: overview, timeline: viewModel.timelines[overview.id],
+                                          viewModel: viewModel, listWidth: listWidth,
+                                          sslWarningDays: settings.settings.sslAlertThresholdDays) {
                                 navigationPath.append(overview.id)
                             }
+                            .cardRow(isFirst: index == 0, isLast: index == entry.items.count - 1,
+                                     isSelected: viewModel.selection.contains(overview.id))
                             .tag(overview.id)
                             .draggable(TargetDragItem(id: overview.id))
                         }
@@ -25,7 +53,7 @@ struct OverviewView: View {
                             viewModel.moveWithinGroup(entry.items, from: indices, to: newOffset)
                         }
                     } header: {
-                        (Text(entry.group) + Text(" (\(entry.items.count))").foregroundStyle(.tertiary))
+                        CardHeader(title: Text(entry.group), count: entry.items.count)
                             .contextMenu {
                                 Button("Rename Group…") {
                                     renamingGroup = entry.group
@@ -42,10 +70,12 @@ struct OverviewView: View {
             // Zebra striping (alternatesRowBackgrounds) fills the List's
             // entire remaining height with bands sized to NSTableView's
             // default row height, which doesn't match this list's taller
-            // custom TargetRowView content — the mismatch showed up as
-            // undersized "empty" bands below the real rows. Plain .inset
-            // keeps the same insets without that artifact.
+            // rows. Plain .inset keeps the same insets without that.
             .listStyle(.inset)
+            .themedPage()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+            .overlay { emptyState }
+            .pageTitle("Domains")
             .navigationDestination(for: Int64.self) { targetId in
                 TargetDetailView(targetId: targetId)
             }
@@ -53,9 +83,14 @@ struct OverviewView: View {
                 overviewToolbarContent
             }
         }
-        .onAppear { viewModel.start() }
+        .onAppear {
+            settings.loadIfNeeded()
+            viewModel.start()
+        }
         .onDisappear { viewModel.stop() }
-        .onChange(of: navigationState.pendingDetailTargetID) { _, newValue in
+        // `initial`: from another page, the page is made with the request
+        // already waiting, and no change follows.
+        .onChange(of: navigationState.pendingDetailTargetID, initial: true) { _, newValue in
             guard let id = newValue else { return }
             navigationPath.append(id)
             navigationState.pendingDetailTargetID = nil
@@ -130,6 +165,21 @@ struct OverviewView: View {
         }
     }
 
+    @ViewBuilder
+    private var emptyState: some View {
+        if viewModel.overviews.isEmpty {
+            ContentUnavailableView {
+                Label("No domains yet.", systemImage: "waveform.path.ecg")
+            } description: {
+                Text("Add a domain to check its answers, response time and SSL certificate.")
+            } actions: {
+                Button("Add Domain…") { viewModel.isPresentingAddSheet = true }.mainButton()
+            }
+        } else if viewModel.filteredGroups.isEmpty {
+            ContentUnavailableView.search(text: viewModel.searchText).padding(.top, 160)
+        }
+    }
+
     /// A real `.toolbar` (not a hand-drawn `HStack`) so these actions merge
     /// into the window's title bar chrome like any system app — this also
     /// picks up the Liquid Glass toolbar material automatically on macOS 26+
@@ -150,36 +200,6 @@ struct OverviewView: View {
             }
         }
 
-        // `.navigation` pins this group to the toolbar's leading edge, right
-        // next to the sidebar toggle — keeps Filter/Check All Now on the
-        // left exactly as before, now that Add/Import-Export/Search have
-        // moved to the trailing edge below.
-        ToolbarItemGroup(placement: .navigation) {
-            Menu {
-                ForEach(TargetStatus.allCases, id: \.self) { status in
-                    Toggle(status.localizedLabel, isOn: Binding(
-                        get: { viewModel.statusFilters.contains(status) },
-                        set: { isOn in
-                            if isOn { viewModel.statusFilters.insert(status) } else { viewModel.statusFilters.remove(status) }
-                        }
-                    ))
-                }
-            } label: {
-                Label(viewModel.statusFilters.isEmpty ? "All statuses" : "\(viewModel.statusFilters.count) filter(s)", systemImage: "line.3.horizontal.decrease.circle")
-            }
-
-            Button {
-                viewModel.checkAllNow()
-            } label: {
-                if viewModel.isCheckingAll {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Label("Check All Now", systemImage: "arrow.clockwise")
-                }
-            }
-            .disabled(viewModel.isCheckingAll)
-        }
-
         // The actual push-to-the-right: a *flexible* spacer consumes all
         // the toolbar's remaining width at this exact point in the
         // sequence, shoving everything declared after it to the trailing
@@ -195,11 +215,56 @@ struct OverviewView: View {
             ToolbarSpacer(.flexible, placement: .primaryAction)
         }
 
-        // `.primaryAction` pins this group to the toolbar's trailing edge —
-        // Import/Export and Add Target now sit on the right, next to the
-        // search field below, per the user's request to move these away
-        // from the left-aligned Filter/Check All Now group.
+        // Search stands alone: without an explicit boundary, macOS's Liquid
+        // Glass toolbar merges the native buttons next to the search field's
+        // custom view into one shared glass container, even though they're
+        // different items. `ToolbarSpacer` (macOS 26+) is Apple's own API
+        // for forcing a break in that grouping — on macOS <26 there's no
+        // Liquid Glass merging to begin with.
+        //
+        // The toolbar puts what doesn't fit into its » menu from the end, so
+        // in a narrow window adding a domain moves to the front and the
+        // buttons that can wait to the back.
+        if listWidth < Self.narrowWidth {
+            addItem
+            itemGap
+            searchItem
+            itemGap
+            listActions
+        } else {
+            listActions
+            itemGap
+            searchItem
+            itemGap
+            addItem
+        }
+    }
+
+    private static let narrowWidth: CGFloat = 680
+
+    @ToolbarContentBuilder
+    private var itemGap: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+    }
+
+    /// Filter, Import/Export and Check All.
+    private var listActions: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                ForEach(TargetStatus.allCases, id: \.self) { status in
+                    Toggle(status.localizedLabel, isOn: Binding(
+                        get: { viewModel.statusFilters.contains(status) },
+                        set: { isOn in
+                            if isOn { viewModel.statusFilters.insert(status) } else { viewModel.statusFilters.remove(status) }
+                        }
+                    ))
+                }
+            } label: {
+                Label(viewModel.statusFilters.isEmpty ? "All statuses" : "\(viewModel.statusFilters.count) filter(s)", systemImage: "line.3.horizontal.decrease.circle")
+            }
+
             Menu {
                 Button("Export…") { viewModel.exportTargets() }
                 Button("Import…") { viewModel.importTargets() }
@@ -207,6 +272,38 @@ struct OverviewView: View {
                 Label("Import/Export", systemImage: "square.and.arrow.up.on.square")
             }
 
+            Button {
+                viewModel.checkAllNow()
+            } label: {
+                if viewModel.isCheckingAll {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label("Check All Now", systemImage: "arrow.clockwise")
+                }
+            }
+            .disabled(viewModel.isCheckingAll)
+        }
+    }
+
+    private var searchItem: some ToolbarContent {
+        // A real `NSSearchField` bridge instead of `.searchable`: that
+        // modifier only works reliably when attached to the top-level
+        // `NavigationSplitView` on macOS (nested `NavigationStack`s don't
+        // render it at all), but attaching it there with a condition to
+        // scope it to just this screen turned out to be unreliable — SwiftUI
+        // doesn't consistently treat the if/else branches of a
+        // conditionally-applied `.searchable` as the same view, so it kept
+        // leaking onto Target Detail. A hand-rolled `TextField` avoided that
+        // leak but never quite matched the system search field's bezel —
+        // `NativeSearchField` is the actual control, so it matches exactly.
+        ToolbarItem(placement: .primaryAction) {
+            NativeSearchField(text: $viewModel.searchText, placeholder: AppLocale.string("Search domains"))
+                .frame(minWidth: 200)
+        }
+    }
+
+    private var addItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
             // A plain, unstyled `Button` — same as Filter/Check All/
             // Import-Export above — so the system gives it the identical
             // native round toolbar-button chrome. Every previous attempt
@@ -221,31 +318,53 @@ struct OverviewView: View {
                 Label("Add Target", systemImage: "plus")
             }
         }
-
-        // Explicit boundary between the button group and the search field:
-        // without it, macOS's Liquid Glass toolbar still merges the last
-        // native button above with the search field's custom view into one
-        // shared glass container, even though they're different
-        // `ToolbarItemGroup`s. `ToolbarSpacer` (macOS 26+) is Apple's own
-        // API for forcing a break in that grouping — on macOS <26 there's
-        // no Liquid Glass merging to begin with, so it's simply a no-op gap.
-        if #available(macOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
-
-        // A real `NSSearchField` bridge instead of `.searchable`: that
-        // modifier only works reliably when attached to the top-level
-        // `NavigationSplitView` on macOS (nested `NavigationStack`s don't
-        // render it at all), but attaching it there with a condition to
-        // scope it to just this screen turned out to be unreliable — SwiftUI
-        // doesn't consistently treat the if/else branches of a
-        // conditionally-applied `.searchable` as the same view, so it kept
-        // leaking onto Target Detail. A hand-rolled `TextField` avoided that
-        // leak but never quite matched the system search field's bezel —
-        // `NativeSearchField` is the actual control, so it matches exactly.
-        ToolbarItem(placement: .primaryAction) {
-            NativeSearchField(text: $viewModel.searchText, placeholder: "Search domains")
-                .frame(minWidth: 200)
-        }
     }
+}
+
+/// The page's headline: how many domains are up, and their pulse.
+private struct DomainsHero: View {
+    let viewModel: OverviewViewModel
+    let width: CGFloat
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let summary = viewModel.summary
+        HStack(spacing: 28) {
+            VStack(alignment: .leading, spacing: 6) {
+                Group {
+                    if summary.monitored == 0 {
+                        Text("None watched")
+                    } else {
+                        Text("\(summary.up) of \(summary.monitored) up")
+                    }
+                }
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .tracking(-1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                TimelineView(.periodic(from: .now, by: 10)) { context in
+                    checked(summary, now: context.date).foregroundStyle(Theme.muted).lineLimit(2)
+                }
+            }
+            .frame(width: min(max(width * 0.3, 200), 290), alignment: .leading)
+            .accessibilityElement(children: .combine)
+            HeartbeatView(timeline: viewModel.combinedTimeline, lastCheckedAt: summary.lastCheckedAt, isDown: !summary.down.isEmpty)
+                .frame(height: 104)
+        }
+        .padding(.leading, 4)
+    }
+
+    private func checked(_ summary: DomainSummary, now: Date) -> Text {
+        guard let last = summary.lastCheckedAt else { return Text("Not checked yet") }
+        let style = Date.RelativeFormatStyle(presentation: .named, unitsStyle: .abbreviated, locale: locale)
+        let ago = min(last, now).formatted(style)
+        guard let average = summary.averageMs else { return Text("Checked \(ago)") }
+        return Text("Checked \(ago), \(Int(average.rounded())) ms average")
+    }
+}
+
+private extension TargetOverview {
+    var bannerID: String { "banner-\(id)" }
 }

@@ -68,4 +68,23 @@ import Testing
         #expect(model.downTargets.map(\.target.name) == ["Down"])
         #expect(model.hasTargets)
     }
+
+    /// The icon and the panel agree: a domain that is paused, or not checked
+    /// yet, turns neither of them red.
+    @Test func aPausedOrUncheckedDomainIsNotDown() throws {
+        let repo = try makeRepo()
+        let paused = try repo.add(NewTargetInput(name: "Paused", url: "https://paused.example.com"))
+        _ = try repo.storeCheckResult(
+            targetId: paused.id!,
+            outcome: HttpCheckOutcome(success: false, statusCode: 500, responseTimeMs: 10, errorMessage: "boom"),
+            responseTimeAlertThresholdMs: 2000
+        )
+        try repo.pause(id: paused.id!, until: nil)
+        _ = try repo.add(NewTargetInput(name: "New", url: "https://new.example.com"))
+        let model = MenuBarStatusViewModel(targetRepo: repo)
+        model.refresh()
+
+        #expect(!model.hasDownTargets)
+        #expect(model.summary.monitored == 1)
+    }
 }

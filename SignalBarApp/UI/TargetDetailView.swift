@@ -22,7 +22,7 @@ struct TargetDetailView: View {
                     }
                     .padding()
                 }
-                .navigationTitle(detail.target.name)
+                .pageTitle(verbatim: detail.target.name)
             } else {
                 skeleton
             }
@@ -74,10 +74,10 @@ struct TargetDetailView: View {
                 value: "\(detail.incidents.count)"
             )
             if let sslExpiry = detail.sslStatus?.expiryDate {
-                tile("SSL Expires", systemImage: "lock.fill", value: sslExpiry.formatted(date: .abbreviated, time: .omitted))
+                tile("SSL Expires", systemImage: "lock.fill", value: AppLocale.date(sslExpiry, .abbreviated, time: .omitted))
             }
             if let domainExpiry = detail.domainStatus?.expiryDate {
-                tile("Domain Expires", systemImage: "globe", value: domainExpiry.formatted(date: .abbreviated, time: .omitted))
+                tile("Domain Expires", systemImage: "globe", value: AppLocale.date(domainExpiry, .abbreviated, time: .omitted))
             }
         }
     }
@@ -126,13 +126,16 @@ struct TargetDetailView: View {
             Chart(viewModel.chronologicalHistory) { result in
                 if let responseTime = result.responseTimeMs {
                     LineMark(x: .value("Time", result.checkedAt), y: .value("ms", responseTime))
+                        .foregroundStyle(Theme.accent)
                 }
                 if !result.success {
                     PointMark(x: .value("Time", result.checkedAt), y: .value("ms", result.responseTimeMs ?? 0))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.bad)
                 }
             }
             .frame(height: 160)
+            .padding(14)
+            .cardSurface()
         }
     }
 
@@ -142,28 +145,32 @@ struct TargetDetailView: View {
             if detail.incidents.isEmpty {
                 Text("No incidents in this window.").foregroundStyle(.secondary)
             } else {
-                ForEach(Array(detail.incidents.enumerated()), id: \.offset) { _, incident in
-                    HStack {
-                        Image(systemName: incident.endedAt == nil ? "exclamationmark.circle.fill" : "checkmark.circle")
-                            .foregroundStyle(incident.endedAt == nil ? .red : .secondary)
-                        VStack(alignment: .leading) {
-                            Text(incidentRangeText(incident))
-                            if let error = incident.errorMessage {
-                                Text(error).font(.caption).foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    ForEach(Array(detail.incidents.enumerated()), id: \.offset) { index, incident in
+                        if index > 0 { Divider() }
+                        HStack {
+                            Image(systemName: incident.endedAt == nil ? "exclamationmark.circle.fill" : "checkmark.circle")
+                                .foregroundStyle(incident.endedAt == nil ? Theme.bad : .secondary)
+                            VStack(alignment: .leading) {
+                                Text(incidentRangeText(incident))
+                                if let error = incident.errorMessage {
+                                    Text(verbatim: CheckFailure.describe(error)).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
+                            Spacer()
                         }
-                        Spacer()
                     }
-                    Divider()
                 }
+                .padding(14)
+                .cardSurface()
             }
         }
     }
 
     private func incidentRangeText(_ incident: Incident) -> LocalizedStringKey {
-        let start = incident.startedAt.formatted(date: .abbreviated, time: .shortened)
+        let start = AppLocale.date(incident.startedAt, .abbreviated, time: .shortened)
         guard let end = incident.endedAt else { return "\(start) — ongoing" }
-        return "\(start) — \(end.formatted(date: .omitted, time: .shortened))"
+        return "\(start) — \(AppLocale.date(end, .omitted, time: .shortened))"
     }
 
     private var historyTable: some View {
@@ -186,7 +193,7 @@ struct TargetDetailView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "calendar")
                             .foregroundStyle(.secondary)
-                        Text(viewModel.selectedDay.formatted(date: .abbreviated, time: .omitted))
+                        Text(AppLocale.date(viewModel.selectedDay, .abbreviated, time: .omitted))
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -205,11 +212,11 @@ struct TargetDetailView: View {
                 Text("No checks on this day.").foregroundStyle(.secondary)
             } else {
                 Table(viewModel.historyForSelectedDay) {
-                    TableColumn("Time") { Text($0.checkedAt.formatted(date: .omitted, time: .standard)) }
-                    TableColumn("Status") { ($0.success ? Text("Up") : Text("Down")).foregroundStyle($0.success ? .green : .red) }
+                    TableColumn("Time") { Text(AppLocale.date($0.checkedAt, .omitted, time: .standard)) }
+                    TableColumn("Status") { ($0.success ? Text("Up") : Text("Down")).foregroundStyle($0.success ? Theme.good : Theme.bad) }
                     TableColumn("Code") { Text($0.statusCode.map(String.init) ?? "—") }
                     TableColumn("Response") { Text($0.responseTimeMs.map { "\($0)ms" } ?? "—") }
-                    TableColumn("Error") { Text($0.errorMessage ?? "—") }
+                    TableColumn("Error") { Text(verbatim: $0.errorMessage.map(CheckFailure.describe) ?? "—") }
                 }
                 .frame(minHeight: 200)
             }

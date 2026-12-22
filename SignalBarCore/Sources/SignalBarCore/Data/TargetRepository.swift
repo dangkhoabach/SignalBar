@@ -130,6 +130,41 @@ public struct TargetRepository: Sendable {
         }
     }
 
+    // MARK: - Mute
+
+    public func setAlertsMuted(id: Int64, muted: Bool) throws {
+        try dbQueue.write { db in
+            try db.execute(sql: "UPDATE targets SET alerts_muted = ? WHERE id = ?", arguments: [muted, id])
+        }
+    }
+
+    /// Asked when an alert is about to go out, not when its check began:
+    /// Mute may have been pressed while the check was running.
+    public func areAlertsMuted(id: Int64) throws -> Bool {
+        try dbQueue.read { db in
+            try Bool.fetchOne(db, sql: "SELECT alerts_muted FROM targets WHERE id = ?", arguments: [id]) ?? false
+        }
+    }
+
+    /// The name and last error of a watched domain whose failures have
+    /// reached `threshold`; `nil` while it is up, paused or turned off.
+    func reportedOutage(id: Int64, threshold: Int) throws -> (name: String, error: String?)? {
+        try dbQueue.read { db in
+            try Row.fetchOne(
+                db,
+                sql: """
+                    SELECT t.name, (SELECT error_message FROM check_results
+                                    WHERE target_id = t.id ORDER BY checked_at DESC, id DESC LIMIT 1) AS error
+                    FROM targets t JOIN alert_state a ON a.target_id = t.id
+                    WHERE t.id = ? AND a.consecutive_failures >= ?
+                    AND t.enabled = 1 AND t.check_http = 1 AND t.paused_indefinitely = 0
+                    AND (t.paused_until IS NULL OR t.paused_until <= datetime('now'))
+                    """,
+                arguments: [id, max(threshold, 1)]
+            ).map { ($0["name"], $0["error"]) }
+        }
+    }
+
     // MARK: - Ordering / grouping
 
     public func reorder(ids: [Int64]) throws {
@@ -276,6 +311,59 @@ public struct TargetRepository: Sendable {
             rows.map { ($0["target_id"] as Int64, $0["pct"] as Double) },
             uniquingKeysWith: { first, _ in first }
         )
+    }
+
+    /// The last 24 hours of checks of every target, in slots of
+    /// `DayTimeline.slotSecs`. A target with no check in that time has no entry.
+    ///
+    /// Summed by SQLite in one query. Joined from `targets` so each target's
+    /// day is read straight from `idx_check_results_target_time`: filtering
+    /// `check_results` by time alone would read the whole history.
+    public func dayTimelines(now: Date = Date()) throws -> [Int64: DayTimeline] {
+        let empty = DayTimeline(endingAt: now)
+        let firstSlot = Int(empty.start.timeIntervalSince1970) / DayTimeline.slotSecs
+        let rows = try dbQueue.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT c.target_id AS target_id,
+                       CAST(strftime('%s', c.checked_at) AS INTEGER) / \(DayTimeline.slotSecs) AS slot,
+                       COUNT(*) AS checks,
+                       SUM(c.success = 0) AS failures,
+                       AVG(CASE WHEN c.success THEN c.response_time_ms END) AS average_ms
+                FROM targets t
+                CROSS JOIN check_results c ON c.target_id = t.id AND c.checked_at >= ?
+                GROUP BY 1, 2
+                """, arguments: [empty.start])
+        }
+        var timelines: [Int64: DayTimeline] = [:]
+        for row in rows {
+            let index = (row["slot"] as Int) - firstSlot
+            guard empty.slots.indices.contains(index) else { continue }
+            timelines[row["target_id"], default: empty].slots[index] = CheckSlot(
+                checks: row["checks"], failures: row["failures"], averageMs: row["average_ms"]
+            )
+        }
+        return timelines
+    }
+
+    /// Since when each of these targets, whose latest check failed, has been
+    /// failing. The index gives the last answer without reading further back.
+    public func outages(targetIds: [Int64]) throws -> [Int64: Outage] {
+        guard !targetIds.isEmpty else { return [:] }
+        return try dbQueue.read { db in
+            var outages: [Int64: Outage] = [:]
+            for id in targetIds {
+                let lastAnswer = try Date.fetchOne(db, sql: """
+                    SELECT checked_at FROM check_results WHERE target_id = ? AND success = 1
+                    ORDER BY checked_at DESC LIMIT 1
+                    """, arguments: [id])
+                let since = try Date.fetchOne(db, sql: """
+                    SELECT checked_at FROM check_results WHERE target_id = ? AND checked_at > ?
+                    ORDER BY checked_at ASC LIMIT 1
+                    """, arguments: [id, lastAnswer ?? .distantPast])
+                if let since { outages[id] = Outage(since: since, lastAnswerAt: lastAnswer) }
+            }
+            return outages
+        }
     }
 
     public func detail(targetId: Int64, historyLimit: Int = 100) throws -> TargetDetail? {

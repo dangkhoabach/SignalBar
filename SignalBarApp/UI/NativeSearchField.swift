@@ -29,6 +29,8 @@ struct NativeSearchField: NSViewRepresentable {
         if nsView.stringValue != text {
             nsView.stringValue = text
         }
+        // The in-app language can change while the field is on screen.
+        if nsView.placeholderString != placeholder { nsView.placeholderString = placeholder }
     }
 
     func makeCoordinator() -> Coordinator {

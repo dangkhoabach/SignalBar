@@ -72,6 +72,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
         button.highlight(true)
         MenuBarStatusViewModel.shared.refresh()
+        MenuBarStatusViewModel.shared.refreshDay()
     }
 
     func closePanel() {
@@ -191,6 +192,11 @@ final class MenuBarPanel: NSPanel {
         // shrink.
         hosting.sizingOptions = []
         contentView = background
+        // The app's own tint over the material, which stays visible through it.
+        let wash = NSHostingView(rootView: Theme.panel.opacity(0.85).ignoresSafeArea())
+        wash.frame = background.bounds
+        wash.autoresizingMask = [.width, .height]
+        background.addSubview(wash)
         hosting.frame = background.bounds
         hosting.autoresizingMask = [.width, .height]
         background.addSubview(hosting)

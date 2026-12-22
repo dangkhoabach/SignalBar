@@ -48,4 +48,14 @@ enum AppLocale: String, CaseIterable, Identifiable {
         resource.locale = selected.locale
         return String(localized: resource)
     }
+
+    /// Dates and numbers built in code. The Mac's own settings, with their
+    /// region and 24-hour clock, as long as they are in the same language.
+    static var formatLocale: Locale {
+        Locale.current.language.languageCode?.identifier == selected.rawValue ? .current : selected.locale
+    }
+
+    static func date(_ value: Date, _ date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle) -> String {
+        value.formatted(Date.FormatStyle(date: date, time: time, locale: formatLocale))
+    }
 }

@@ -13,12 +13,12 @@ struct NetworkDevicesView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             content
-                .navigationTitle("Devices")
+                .pageTitle("Devices")
                 .navigationDestination(for: Int64.self) { NetworkDeviceDetailView(deviceID: $0) }
                 .toolbar { toolbar }
         }
         .onAppear { viewModel.start() }
-        .onChange(of: navigationState.pendingDeviceID) { _, id in
+        .onChange(of: navigationState.pendingDeviceID, initial: true) { _, id in
             guard let id else { return }
             navigationPath = NavigationPath([id])
             navigationState.pendingDeviceID = nil
@@ -85,7 +85,7 @@ struct NetworkDevicesView: View {
                     Text(row.name).lineLimit(1)
                     if row.isNew {
                         Text("New").font(.caption2.weight(.semibold)).padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Color.accentColor.opacity(0.15), in: Capsule()).foregroundStyle(Color.accentColor)
+                            .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
                     }
                     if row.device.isWatched {
                         Image(systemName: "eye").font(.caption).foregroundStyle(.secondary).help("Watched")
@@ -123,6 +123,8 @@ struct NetworkDevicesView: View {
             }
             .width(min: 90, ideal: 110)
         }
+        // The selected row is filled with it, under white text.
+        .tint(Theme.accentFill)
         .contextMenu(forSelectionType: Int64.self) { ids in
             if ids.count == 1, let id = ids.first {
                 Button("Show Details") { navigationPath.append(id) }
@@ -211,34 +213,51 @@ struct NetworkSummaryStrip: View {
     var body: some View {
         let summary = viewModel.summary
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 24) {
-                NetworkStatChip(title: "Devices", value: summary.total)
-                NetworkStatChip(title: "Online", value: summary.online, tint: .green)
-                NetworkStatChip(title: "Offline", value: summary.offline, tint: summary.offline > 0 ? .red : .primary)
-                NetworkStatChip(title: "New today", value: summary.new, tint: summary.new > 0 ? .accentColor : .primary)
-                NetworkStatChip(title: "IP conflicts", value: summary.conflicts, tint: summary.conflicts > 0 ? .orange : .primary)
-                Spacer(minLength: 12)
-                Group {
-                    if !viewModel.scanningSubnetIDs.isEmpty {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Scanning…")
-                        }
-                    } else if let last = viewModel.lastScanAt {
-                        Text("Last scan \(last, format: .relative(presentation: .named))")
-                    } else {
-                        Text("Not scanned yet")
-                    }
+            // The scan's time goes below where the counts leave it no room.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 24) {
+                    counts(summary)
+                    Spacer(minLength: 12)
+                    lastScan
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 24) { counts(summary) }
+                    lastScan
+                }
             }
             notices
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .onAppear { settings.loadIfNeeded() }
+    }
+
+    @ViewBuilder
+    private func counts(_ summary: NetworkViewModel.Summary) -> some View {
+        NetworkStatChip(title: "Devices", value: summary.total)
+        NetworkStatChip(title: "Online", value: summary.online, tint: Theme.good)
+        NetworkStatChip(title: "Offline", value: summary.offline, tint: summary.offline > 0 ? Theme.bad : .primary)
+        NetworkStatChip(title: "New today", value: summary.new, tint: summary.new > 0 ? Theme.accent : .primary)
+        NetworkStatChip(title: "IP conflicts", value: summary.conflicts, tint: summary.conflicts > 0 ? Theme.warning : .primary)
+    }
+
+    private var lastScan: some View {
+        Group {
+            if !viewModel.scanningSubnetIDs.isEmpty {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Scanning…")
+                }
+            } else if let last = viewModel.lastScanAt {
+                Text("Last scan \(last, format: .relative(presentation: .named))")
+            } else {
+                Text("Not scanned yet")
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 
     /// Lines under the counts for what keeps the list from being current.
@@ -251,7 +270,7 @@ struct NetworkSummaryStrip: View {
                     Button("Allow…") { NetworkPermission.openSettings() }.buttonStyle(.link)
                 }
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning)
             }
             .font(.callout)
         }
@@ -295,7 +314,7 @@ struct NetworkEmptyState: View {
                 Button("Add \(network.description) (this Mac's network)") {
                     viewModel.save(NetworkSubnet(name: AppLocale.string("Local network"), cidr: network.description))
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
             }
             Button("Add Subnet…", action: onAdd)
         }

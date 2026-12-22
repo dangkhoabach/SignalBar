@@ -58,7 +58,7 @@ struct RemoteBulkActionSheet: View {
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
                 } else {
                     Picker("Service", selection: $viewModel.serviceName) {
                         ForEach(viewModel.knownServiceNames, id: \.self) { name in
@@ -109,9 +109,9 @@ struct RemoteBulkActionSheet: View {
                 TableColumn("Server") { Text($0.serverName) }
                 TableColumn("Result") { outcome in
                     if outcome.succeeded {
-                        Label("OK", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label("OK", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
                     } else {
-                        Label("Failed", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                        Label("Failed", systemImage: "xmark.octagon.fill").foregroundStyle(Theme.bad)
                     }
                 }
                 TableColumn("Detail") { Text($0.summary).lineLimit(2) }
@@ -132,6 +132,7 @@ struct RemoteBulkActionSheet: View {
             Button("Close") { dismiss() }
             Button("Run") { viewModel.runRequested() }
                 .keyboardShortcut(.defaultAction)
+                .tint(Theme.accentFill)
                 .disabled(!viewModel.canRun)
         }
     }

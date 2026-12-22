@@ -4036,7 +4036,6 @@
       }
     },
     "Search domains" : {
-      "extractionState" : "stale",
       "localizations" : {
         "vi" : {
           "stringUnit" : {
@@ -9902,6 +9901,646 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy chủ ngừng phản hồi sau %lld giây. Kết nối đã được đóng — hãy kiểm tra tải của máy chủ rồi thử lại."
+          }
+        }
+      }
+    },
+    "%@ is down for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ngừng hoạt động đã %2$@"
+          }
+        }
+      }
+    },
+    "Last answer at %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả lời lần cuối lúc %@."
+          }
+        }
+      }
+    },
+    "Mute" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt cảnh báo"
+          }
+        }
+      }
+    },
+    "Unmute" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật cảnh báo"
+          }
+        }
+      }
+    },
+    "Mute Alerts" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt cảnh báo"
+          }
+        }
+      }
+    },
+    "Unmute Alerts" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật lại cảnh báo"
+          }
+        }
+      }
+    },
+    "Alerts are muted" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tắt cảnh báo"
+          }
+        }
+      }
+    },
+    "Send alerts about this domain again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi lại cảnh báo về domain này"
+          }
+        }
+      }
+    },
+    "Send no alerts about this domain until you unmute it. Checks go on." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không gửi cảnh báo về domain này cho tới khi bạn bật lại. Việc kiểm tra vẫn tiếp tục."
+          }
+        }
+      }
+    },
+    "Trace the route to this domain in Tools" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dò đường tới domain này trong Công cụ"
+          }
+        }
+      }
+    },
+    "%lld of %lld up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld hoạt động"
+          }
+        }
+      }
+    },
+    "None watched" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không theo dõi"
+          }
+        }
+      }
+    },
+    "Not checked yet" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa kiểm tra"
+          }
+        }
+      }
+    },
+    "Checked %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra %@"
+          }
+        }
+      }
+    },
+    "Checked %@, %lld ms average" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra %1$@, trung bình %2$lld ms"
+          }
+        }
+      }
+    },
+    "Show All %lld That Are Down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện cả %lld domain ngừng hoạt động"
+          }
+        }
+      }
+    },
+    "Average response time in each of the last %lld hours" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian phản hồi trung bình từng giờ trong %lld giờ qua"
+          }
+        }
+      }
+    },
+    "Checks in the last 24 hours" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các lần kiểm tra trong 24 giờ qua"
+          }
+        }
+      }
+    },
+    "No checks" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không kiểm tra"
+          }
+        }
+      }
+    },
+    "%lld of %lld failed" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld lần lỗi"
+          }
+        }
+      }
+    },
+    "%lld checks, none failed" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lần kiểm tra, không lần nào lỗi"
+          }
+        }
+      }
+    },
+    "%lld d" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ngày"
+          }
+        }
+      }
+    },
+    "SSL left" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "còn SSL"
+          }
+        }
+      }
+    },
+    "SSL expired" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSL hết hạn"
+          }
+        }
+      }
+    },
+    "No SSL certificate read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa đọc được chứng chỉ SSL"
+          }
+        }
+      }
+    },
+    "More for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm cho %@"
+          }
+        }
+      }
+    },
+    "Add Domain…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm domain…"
+          }
+        }
+      }
+    },
+    "Add a domain to check its answers, response time and SSL certificate." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm một domain để kiểm tra phản hồi, tốc độ và chứng chỉ SSL."
+          }
+        }
+      }
+    },
+    "%lld down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lỗi"
+          }
+        }
+      }
+    },
+    "All up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đều hoạt động"
+          }
+        }
+      }
+    },
+    "last 24 h" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 giờ qua"
+          }
+        }
+      }
+    },
+    "Down %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngừng %@"
+          }
+        }
+      }
+    },
+    "%lld of %lld devices online" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld thiết bị trực tuyến"
+          }
+        }
+      }
+    },
+    "VPN on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang dùng VPN"
+          }
+        }
+      }
+    },
+    "Everything between this Mac and the web answers." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi chặng từ máy Mac này ra Internet đều trả lời."
+          }
+        }
+      }
+    },
+    "Asking the router, the provider and the internet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang hỏi router, nhà mạng và Internet."
+          }
+        }
+      }
+    },
+    "No Wi-Fi or cable connects this Mac to a network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này chưa nối mạng qua Wi-Fi hay dây."
+          }
+        }
+      }
+    },
+    "The path below shows where answers stop." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đường đi bên dưới cho thấy chặng nào không còn trả lời."
+          }
+        }
+      }
+    },
+    "%@ to %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tới %2$@"
+          }
+        }
+      }
+    },
+    "What this stretch adds to a round trip" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian chặng này cộng thêm vào một lượt đi về"
+          }
+        }
+      }
+    },
+    "What the way from the last hop that answered adds to a round trip" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian cộng thêm tính từ chặng gần nhất có trả lời"
+          }
+        }
+      }
+    },
+    "This hop doesn't answer pings" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chặng này không trả lời ping"
+          }
+        }
+      }
+    },
+    "Nothing answers from here on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ đây trở đi không có gì trả lời"
+          }
+        }
+      }
+    },
+    "one NAT" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "một lớp NAT"
+          }
+        }
+      }
+    },
+    "double NAT" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hai lớp NAT"
+          }
+        }
+      }
+    },
+    "carrier NAT" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT nhà mạng"
+          }
+        }
+      }
+    },
+    "edge %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "điểm biên %@"
+          }
+        }
+      }
+    },
+    "Latency to the Internet" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Độ trễ ra Internet"
+          }
+        }
+      }
+    },
+    "last hour" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "một giờ qua"
+          }
+        }
+      }
+    },
+    "last 10 minutes" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 phút qua"
+          }
+        }
+      }
+    },
+    "Measured once a minute, and every few seconds while this page is open. The figures are for the last 10 minutes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đo mỗi phút một lần, và vài giây một lần khi đang mở trang này. Các con số tính trong 10 phút gần nhất."
+          }
+        }
+      }
+    },
+    "A server with the specified hostname could not be found." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy máy chủ của tên miền này."
+          }
+        }
+      }
+    },
+    "The request timed out." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hết thời gian chờ, máy chủ không trả lời."
+          }
+        }
+      }
+    },
+    "Could not connect to the server." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không kết nối được tới máy chủ."
+          }
+        }
+      }
+    },
+    "The Internet connection appears to be offline." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không có kết nối internet."
+          }
+        }
+      }
+    },
+    "The network connection was lost." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết nối mạng bị ngắt giữa chừng."
+          }
+        }
+      }
+    },
+    "An SSL error has occurred and a secure connection to the server cannot be made." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lỗi SSL, không tạo được kết nối an toàn tới máy chủ."
+          }
+        }
+      }
+    },
+    "The SSL certificate has expired or is not valid yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chứng chỉ SSL đã hết hạn hoặc chưa có hiệu lực."
+          }
+        }
+      }
+    },
+    "The SSL certificate is not valid." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chứng chỉ SSL không hợp lệ."
+          }
+        }
+      }
+    },
+    "Invalid URL" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL không hợp lệ"
+          }
+        }
+      }
+    },
+    "Invalid response" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phản hồi không hợp lệ"
+          }
+        }
+      }
+    },
+    "Response body did not contain expected text" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nội dung trả về không có đoạn chữ cần tìm"
+          }
+        }
+      }
+    },
+    "Expected status %lld, got %lld" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần mã %lld, nhận được mã %lld"
+          }
+        }
+      }
+    },
+    "Section" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục"
           }
         }
       }

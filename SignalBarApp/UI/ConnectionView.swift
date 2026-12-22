@@ -11,7 +11,7 @@ struct ConnectionView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ConnectionHeader()
+                    RoutePathCard()
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .top, spacing: 16) {
                             VStack(spacing: 16) { InternetCard(); DNSCard(); VPNProxyCard() }
@@ -29,9 +29,12 @@ struct ConnectionView: View {
                 }
                 .padding(20)
             }
-            .modifier(HardTopScrollEdge())
-            .navigationTitle("Connection")
+            .themedPage()
+            .pageTitle("Connection")
             .toolbar {
+                if let refreshed = model.status.refreshedAt {
+                    ToolbarItem { UpdatedLabel(date: refreshed) }.withoutGlass()
+                }
                 ToolbarItem {
                     if model.status.isRefreshing {
                         ProgressView().controlSize(.small)
@@ -49,66 +52,60 @@ struct ConnectionView: View {
 
 // MARK: - Building blocks
 
-/// Without it, cards scrolled under the toolbar show through the window title.
-private struct HardTopScrollEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.scrollEdgeEffectStyle(.hard, for: .top)
-        } else {
-            content
-        }
-    }
-}
-
 /// The chart colours, in fixed order: the first three categorical slots,
 /// each stepped for light and dark (checked for colour-blind separation).
 enum ConnectionChartColor {
-    static let first = dynamic(light: 0x2A78D6, dark: 0x3987E5)
-    static let second = dynamic(light: 0xEB6834, dark: 0xD95926)
-    static let third = dynamic(light: 0x1BAF7A, dark: 0x199E70)
-
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        })
-    }
+    static let first = Theme.accent
+    static let second = Color(light: 0xEB6834, dark: 0xD95926)
+    static let third = Color(light: 0x16966A, dark: 0x199E70)
 }
 
 struct ConnectionCard<Content: View>: View {
     let title: LocalizedStringKey
-    let systemImage: String
+    var note: LocalizedStringKey?
+    /// Rows bring their own spacing; anything else on the card needs a margin.
+    var isRows = true
     @ViewBuilder var content: Content
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 7) { content }
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title).font(.system(size: 14, weight: .semibold))
+                if let note { Text(note).font(.callout).foregroundStyle(Theme.muted) }
+            }
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: isRows ? 0 : 12) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
-        } label: {
-            Label(title, systemImage: systemImage).font(.headline)
+                .padding(.horizontal, 14)
+                .padding(.top, isRows ? 3 : 14)
+                .padding(.bottom, isRows ? 0 : 14)
+                .cardSurface()
         }
     }
 }
 
 /// A label, its value, and a copy button for values worth pasting elsewhere.
+/// A hairline sets it apart from the row above.
 struct ConnectionRow<Value: View>: View {
     let label: LocalizedStringKey
     var copyText: String?
     @ViewBuilder var value: Value
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).foregroundStyle(.secondary).frame(width: 128, alignment: .leading)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).font(.callout).foregroundStyle(Theme.muted).frame(width: 112, alignment: .leading)
             value.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             if let copyText {
                 Button { ConnectionViewModel.copy(copyText) } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .help("Copy")
+                    .accessibilityLabel("Copy")
             }
         }
+        .padding(.vertical, 9)
+        // The last row's line falls on the card's own edge.
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 }
 
@@ -140,7 +137,7 @@ struct ConnectionTag: View {
     }
 }
 
-private func formatMilliseconds(_ value: Double?) -> String {
+func formatMilliseconds(_ value: Double?) -> String {
     guard let value else { return "—" }
     return value < 10 ? String(format: "%.1f ms", value) : String(format: "%.0f ms", value)
 }
@@ -151,103 +148,22 @@ private func countryName(_ code: String) -> String {
     return "\(flag) \(name)"
 }
 
-// MARK: - Header
-
-private struct ConnectionHeader: View {
-    @Bindable private var model = ConnectionViewModel.shared
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(tint)
-                .frame(width: 44, height: 44)
-                .background(tint.opacity(0.14), in: Circle())
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.title2.weight(.semibold))
-                HStack(spacing: 6) {
-                    if let via = viaText { Text(verbatim: via).foregroundStyle(.secondary) }
-                    tags
-                }
-            }
-            Spacer()
-            if let refreshed = model.status.refreshedAt {
-                Text("Updated \(refreshed, format: .relative(presentation: .named))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var title: LocalizedStringKey {
-        switch model.reachability {
-        case .checking: "Checking the connection…"
-        case .online: "Connected to the internet"
-        case .noInternet: "Connected, but the internet can't be reached"
-        case .offline: "Not connected"
-        }
-    }
-
-    private var icon: String {
-        switch model.reachability {
-        case .checking: "ellipsis.circle"
-        case .online: "checkmark.circle.fill"
-        case .noInternet: "exclamationmark.triangle.fill"
-        case .offline: "wifi.slash"
-        }
-    }
-
-    private var tint: Color {
-        switch model.reachability {
-        case .checking: .secondary
-        case .online: .green
-        case .noInternet: .orange
-        case .offline: .red
-        }
-    }
-
-    private var viaText: String? {
-        guard let primary = model.status.local.primary else { return nil }
-        let kind: String? = switch model.status.path?.kind {
-        case .wifi: AppLocale.string("Wi-Fi")
-        case .ethernet: AppLocale.string("Ethernet")
-        case .cellular: AppLocale.string("Cellular")
-        default: primary.serviceName
-        }
-        return [kind, primary.name].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    @ViewBuilder
-    private var tags: some View {
-        let status = model.status
-        if !status.local.tunnels.isEmpty { ConnectionTag(text: "VPN", systemImage: "lock.fill", tint: .accentColor) }
-        if status.local.proxies.isActive { ConnectionTag(text: "Proxy", systemImage: "arrow.triangle.branch", tint: .accentColor) }
-        if status.path?.isExpensive == true { ConnectionTag(text: "Metered", systemImage: "dollarsign.circle") }
-        if status.path?.isConstrained == true { ConnectionTag(text: "Low Data Mode", systemImage: "tortoise") }
-        if status.local.primary != nil {
-            if status.local.primary?.ipv6.contains(where: { $0.kind != .linkLocal }) == true {
-                ConnectionTag(text: "IPv6")
-            } else {
-                ConnectionTag(text: "IPv4 only")
-            }
-        }
-    }
-}
-
 // MARK: - Internet
 
 private struct InternetCard: View {
     @Bindable private var model = ConnectionViewModel.shared
 
     var body: some View {
-        ConnectionCard(title: "Internet", systemImage: "globe") {
+        ConnectionCard(title: "Internet") {
             let status = model.status
             if !status.lookupEnabled {
                 Text("Looking up the public address is off. Turn it on in Settings › Network to see it here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
+                    .padding(.vertical, 9)
             } else if status.refreshedAt != nil, status.publicIPv4 == nil, status.publicIPv6 == nil, !status.isRefreshing {
                 Label("Couldn't reach Cloudflare or OpenDNS to find the public address.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
+                    .padding(.vertical, 9)
             }
             if status.lookupEnabled {
                 ConnectionRow("Public IPv4", status.publicIPv4?.ip, copy: true, monospaced: true)
@@ -262,7 +178,7 @@ private struct InternetCard: View {
                     ConnectionRow(label: "Cloudflare edge") {
                         HStack(spacing: 6) {
                             Text(verbatim: colo)
-                            if address?.warp == true { ConnectionTag(text: "WARP", tint: .accentColor) }
+                            if address?.warp == true { ConnectionTag(text: "WARP", tint: Theme.accent) }
                         }
                     }
                 }
@@ -292,13 +208,13 @@ private struct InternetCard: View {
             Text("One NAT: the router has a public address")
         case .double:
             VStack(alignment: .leading, spacing: 2) {
-                Label("Double NAT: another router is in front of yours", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label("Double NAT: another router is in front of yours", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
                 Text("The hop after your router is \(hop), a private address. Port forwarding must be set on both.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         case .carrierGrade:
             VStack(alignment: .leading, spacing: 2) {
-                Label("Carrier-grade NAT: the provider shares one address", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label("Carrier-grade NAT: the provider shares one address", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
                 Text("The hop after your router is \(hop). Connections from the internet can't reach this network; ask the provider for a public IP.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -315,7 +231,7 @@ private struct ThisMacCard: View {
     @Bindable private var model = ConnectionViewModel.shared
 
     var body: some View {
-        ConnectionCard(title: "This Mac", systemImage: "laptopcomputer") {
+        ConnectionCard(title: "This Mac") {
             if let primary = model.status.local.primary {
                 ConnectionRow("Interface", [primary.serviceName, primary.name].compactMap { $0 }.joined(separator: " · "))
                 ConnectionRow("IPv4", primary.ipv4.map { "\($0)/\(primary.ipv4Prefix ?? 32)" }, copy: true, monospaced: true)
@@ -337,10 +253,9 @@ private struct ThisMacCard: View {
                 }
                 if let dhcp = primary.dhcp { dhcpRows(dhcp) }
             } else {
-                Text("No network interface is connected.").foregroundStyle(.secondary)
+                Text("No network interface is connected.").foregroundStyle(Theme.muted).padding(.vertical, 9)
             }
             if !model.status.local.others.isEmpty {
-                Divider()
                 ForEach(model.status.local.others, id: \.name) { other in
                     ConnectionRow(LocalizedStringKey(other.serviceName ?? other.name),
                                   other.ipv4.map { "\($0)/\(other.ipv4Prefix ?? 32)" }, copy: true, monospaced: true)
@@ -385,7 +300,7 @@ private struct WiFiCard: View {
     @Bindable private var model = ConnectionViewModel.shared
 
     var body: some View {
-        ConnectionCard(title: "Wi-Fi", systemImage: "wifi") {
+        ConnectionCard(title: "Wi-Fi") {
             if let wifi = model.wifi {
                 ConnectionRow(label: "Network") { networkName(wifi) }
                 if let bssid = wifi.bssid { ConnectionRow("Access point", bssid, copy: true, monospaced: true) }
@@ -402,7 +317,7 @@ private struct WiFiCard: View {
                 ConnectionRow(label: "Security") {
                     if let security = wifi.security, security == "Open" || security == "WEP" {
                         Label(security == "Open" ? AppLocale.string("Open (not encrypted)") : security, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                     } else {
                         Text(verbatim: wifi.security ?? "—")
                     }
@@ -445,10 +360,10 @@ private struct WiFiCard: View {
 
     private func qualityTag(_ quality: WiFiStatus.Quality) -> some View {
         switch quality {
-        case .excellent: ConnectionTag(text: "Excellent", tint: .green)
-        case .good: ConnectionTag(text: "Good", tint: .green)
-        case .fair: ConnectionTag(text: "Fair", tint: .orange)
-        case .poor: ConnectionTag(text: "Poor", tint: .red)
+        case .excellent: ConnectionTag(text: "Excellent", tint: Theme.good)
+        case .good: ConnectionTag(text: "Good", tint: Theme.good)
+        case .fair: ConnectionTag(text: "Fair", tint: Theme.warning)
+        case .poor: ConnectionTag(text: "Poor", tint: Theme.bad)
         }
     }
 }
@@ -459,7 +374,7 @@ private struct DNSCard: View {
     @Bindable private var model = ConnectionViewModel.shared
 
     var body: some View {
-        ConnectionCard(title: "DNS", systemImage: "character.book.closed") {
+        ConnectionCard(title: "DNS") {
             let dns = model.status.local.dns
             ConnectionRow(label: "Servers") {
                 VStack(alignment: .leading, spacing: 2) {
@@ -510,7 +425,7 @@ private struct VPNProxyCard: View {
     @Bindable private var model = ConnectionViewModel.shared
 
     var body: some View {
-        ConnectionCard(title: "VPN & Proxy", systemImage: "lock.shield") {
+        ConnectionCard(title: "VPN & Proxy") {
             let local = model.status.local
             if local.tunnels.isEmpty {
                 ConnectionRow("VPN", AppLocale.string("Not in use"))
@@ -555,22 +470,23 @@ private struct QualityCard: View {
     @State private var throughputSelection: Date?
 
     var body: some View {
-        ConnectionCard(title: "Connection Quality", systemImage: "waveform.path.ecg") {
+        ConnectionCard(title: "Latency to the Internet", note: "last hour", isRows: false) {
             HStack(alignment: .top, spacing: 12) {
-                stats("Router", subtitle: model.status.local.primary?.router, model.gatewayStats, color: ConnectionChartColor.first)
-                stats("Provider", subtitle: model.status.providerHop?.description, model.providerStats, color: ConnectionChartColor.second)
-                stats("Internet", subtitle: "1.1.1.1", model.internetStats, color: ConnectionChartColor.third)
+                stats("Internet", subtitle: "1.1.1.1", model.internetStats, color: ConnectionChartColor.first)
+                stats("Router", subtitle: model.status.local.primary?.router, model.gatewayStats, color: ConnectionChartColor.second)
+                stats("Provider", subtitle: model.status.providerHop?.description, model.providerStats, color: ConnectionChartColor.third)
             }
-            verdict
             if model.latency.count >= 2 {
                 latencyChart
             }
-            if model.throughput.count >= 2 {
+            Text("Measured once a minute, and every few seconds while this page is open. The figures are for the last 10 minutes.")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        if model.throughput.count >= 2 {
+            ConnectionCard(title: "Traffic on \(model.status.local.primary?.name ?? "")", note: "last 10 minutes", isRows: false) {
                 throughputChart
             }
-            Text("Measured every few seconds while this page is open; the last 10 minutes are kept.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -584,50 +500,40 @@ private struct QualityCard: View {
             Text(verbatim: formatMilliseconds(stats.average)).font(.title3.weight(.semibold).monospacedDigit())
             Text("Jitter \(formatMilliseconds(stats.jitter)) · Loss \(stats.lossPercent, format: .number.precision(.fractionLength(0)))%")
                 .font(.caption)
-                .foregroundStyle(stats.lossPercent >= 5 ? .orange : .secondary)
+                .foregroundStyle(stats.lossPercent >= 5 ? Theme.warning : .secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private var verdict: some View {
-        switch model.slowStretch {
-        case .localNetwork:
-            Label("Slow before the router: the Wi-Fi or the local network is the problem.", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        case .provider:
-            Label("Slow at the provider: the router answers quickly, the provider's network doesn't.", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        case .beyond:
-            Label("Slow past the provider: the local network and the provider answer quickly.", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        case nil:
-            if model.latency.count >= 3, model.internetStats.average != nil {
-                Label("Latency is normal all the way out.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-            }
-        }
-    }
-
     private var seriesScale: KeyValuePairs<String, Color> {
-        [AppLocale.string("Router"): ConnectionChartColor.first,
-         AppLocale.string("Provider"): ConnectionChartColor.second,
-         AppLocale.string("Internet"): ConnectionChartColor.third]
+        [AppLocale.string("Internet"): ConnectionChartColor.first,
+         AppLocale.string("Router"): ConnectionChartColor.second,
+         AppLocale.string("Provider"): ConnectionChartColor.third]
     }
 
+    /// The internet's line over its own area; the router and the provider
+    /// under it as thinner lines, to see which of them a peak comes from.
     private var latencyChart: some View {
+        let internet = AppLocale.string("Internet")
         let series: [(String, KeyPath<ConnectionViewModel.LatencySample, Double?>)] = [
-            (AppLocale.string("Router"), \.gateway), (AppLocale.string("Provider"), \.provider), (AppLocale.string("Internet"), \.internet),
+            (internet, \.internet), (AppLocale.string("Router"), \.gateway), (AppLocale.string("Provider"), \.provider),
         ]
         let selected = latencySelection.flatMap { date in model.latency.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
+        let end = model.latency.last?.date ?? Date()
         return VStack(alignment: .leading, spacing: 4) {
-            Text("Latency").font(.subheadline.weight(.semibold))
             Chart {
                 ForEach(series, id: \.0) { name, keyPath in
-                    ForEach(model.latency) { sample in
-                        if let value = sample[keyPath: keyPath] {
-                            LineMark(x: .value("Time", sample.date), y: .value("ms", value), series: .value("Target", name))
+                    ForEach(Array(ConnectionViewModel.segments(model.latency, keyPath).enumerated()), id: \.offset) { index, segment in
+                        ForEach(segment) { sample in
+                            let value = sample[keyPath: keyPath] ?? 0
+                            if name == internet {
+                                AreaMark(x: .value("Time", sample.date), y: .value("ms", value), series: .value("Target", "\(name) \(index)"),
+                                         stacking: .unstacked)
+                                    .foregroundStyle(ConnectionChartColor.first.opacity(0.16))
+                            }
+                            LineMark(x: .value("Time", sample.date), y: .value("ms", value), series: .value("Target", "\(name) \(index)"))
                                 .foregroundStyle(by: .value("Target", name))
-                                .lineStyle(StrokeStyle(lineWidth: 2))
+                                .lineStyle(StrokeStyle(lineWidth: name == internet ? 2 : 1.5))
                         }
                     }
                 }
@@ -640,10 +546,11 @@ private struct QualityCard: View {
                 }
             }
             .chartForegroundStyleScale(seriesScale)
+            .chartXScale(domain: end.addingTimeInterval(-ConnectionViewModel.latencyWindow)...end)
             .chartXSelection(value: $latencySelection)
             .chartYAxis {
                 AxisMarks { value in
-                    AxisGridLine().foregroundStyle(.quaternary)
+                    AxisGridLine().foregroundStyle(Theme.line)
                     AxisValueLabel { if let ms = value.as(Double.self) { Text(verbatim: "\(Int(ms)) ms") } }
                 }
             }
@@ -658,7 +565,6 @@ private struct QualityCard: View {
             model.throughput.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
         }
         return VStack(alignment: .leading, spacing: 4) {
-            Text("Traffic on \(model.status.local.primary?.name ?? "")").font(.subheadline.weight(.semibold))
             Chart {
                 ForEach(model.throughput) { sample in
                     LineMark(x: .value("Time", sample.date), y: .value("bps", sample.inBitsPerSecond), series: .value("Direction", inName))
@@ -681,7 +587,7 @@ private struct QualityCard: View {
             .chartXSelection(value: $throughputSelection)
             .chartYAxis {
                 AxisMarks { value in
-                    AxisGridLine().foregroundStyle(.quaternary)
+                    AxisGridLine().foregroundStyle(Theme.line)
                     AxisValueLabel { if let bps = value.as(Double.self) { Text(verbatim: formatBitRate(bps)) } }
                 }
             }
@@ -714,7 +620,7 @@ private struct PublicIPHistoryCard: View {
     @State private var isConfirmingClear = false
 
     var body: some View {
-        ConnectionCard(title: "Public IP History", systemImage: "clock.arrow.circlepath") {
+        ConnectionCard(title: "Public IP History", isRows: false) {
             if model.history.isEmpty {
                 Text(model.status.lookupEnabled ? "No addresses recorded yet." : "Nothing is recorded while the public address lookup is off.")
                     .foregroundStyle(.secondary)

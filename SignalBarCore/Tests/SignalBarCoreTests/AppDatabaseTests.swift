@@ -21,6 +21,27 @@ import Testing
 
     /// Simulates opening a real DB created by the Tauri app (see db.rs) —
     /// pre-dates GRDB entirely, uses the sentinel-date pause representation.
+    /// A database of the released version, with domains and checks in it.
+    @Test func addingMuteKeepsWhatIsThere() throws {
+        let queue = try DatabaseQueue()
+        try AppDatabase.migrator.migrate(queue, upTo: "v7_firewall")
+        try queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO targets (id, name, url, group_tag, enabled, sort_order) VALUES (1, 'A', 'https://a.example.com', 'Web', 1, 0), (2, 'B', 'https://b.example.com', NULL, 0, 1);
+                INSERT INTO check_results (target_id, checked_at, success, response_time_ms) VALUES (1, datetime('now', '-1 hour'), 1, 40), (1, datetime('now'), 0, 0);
+                """)
+        }
+
+        let app = try AppDatabase(inMemory: queue)
+
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let overviews = try repo.overview()
+        #expect(overviews.map(\.target.name).sorted() == ["A", "B"])
+        #expect(overviews.allSatisfy { !$0.target.alertsMuted })
+        #expect(overviews.first { $0.target.name == "B" }?.target.enabled == false)
+        #expect(try repo.dayTimelines()[1]?.slots.reduce(0) { $0 + $1.checks } == 2)
+    }
+
     @Test func migratesExistingTauriSchema() throws {
         let queue = try DatabaseQueue()
         try queue.write { db in

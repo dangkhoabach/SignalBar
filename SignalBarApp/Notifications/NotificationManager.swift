@@ -122,7 +122,7 @@ struct LocalizedAlertText: AlertTextLocalizing {
         switch message {
         case .targetDown(let name, let error):
             return (String(localized: "\(name) is down", bundle: bundle),
-                    error ?? String(localized: "The health check failed", bundle: bundle))
+                    error.map(CheckFailure.describe) ?? String(localized: "The health check failed", bundle: bundle))
         case .targetBackUp(let name):
             return (String(localized: "\(name) is back up", bundle: bundle),
                     String(localized: "The health check passed", bundle: bundle))

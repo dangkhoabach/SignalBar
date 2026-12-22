@@ -29,7 +29,7 @@ public enum HttpChecker {
     private static func performCheck(target: Target) async -> HttpCheckOutcome {
         let started = Date()
         guard let url = resolvedURL(for: target) else {
-            return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 0, errorMessage: "Invalid URL")
+            return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 0, errorMessage: CheckFailure.invalidURL.message)
         }
         if let refusal = await internalTargetRefusal(for: url) {
             return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 0, errorMessage: refusal)
@@ -43,7 +43,7 @@ public enum HttpChecker {
             let (data, response) = try await URLSession.shared.data(for: request)
             let elapsedMs = Int(Date().timeIntervalSince(started) * 1000)
             guard let http = response as? HTTPURLResponse else {
-                return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: elapsedMs, errorMessage: "Invalid response")
+                return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: elapsedMs, errorMessage: CheckFailure.invalidResponse.message)
             }
 
             let statusOk = http.statusCode == target.expectedStatus
@@ -58,15 +58,15 @@ public enum HttpChecker {
             if statusOk && bodyOk {
                 errorMessage = nil
             } else if !statusOk {
-                errorMessage = "Expected status \(target.expectedStatus), got \(http.statusCode)"
+                errorMessage = CheckFailure.status(expected: target.expectedStatus, got: http.statusCode).message
             } else {
-                errorMessage = "Response body did not contain expected text"
+                errorMessage = CheckFailure.missingText.message
             }
 
             return HttpCheckOutcome(success: statusOk && bodyOk, statusCode: http.statusCode, responseTimeMs: elapsedMs, errorMessage: errorMessage)
         } catch {
             let elapsedMs = Int(Date().timeIntervalSince(started) * 1000)
-            return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: elapsedMs, errorMessage: error.localizedDescription)
+            return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: elapsedMs, errorMessage: CheckFailure(error)?.message ?? error.localizedDescription)
         }
     }
 

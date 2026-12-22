@@ -175,7 +175,17 @@ struct FirewallTabView: View {
 
     /// Rules or bans, the search, and the tab's settings, in one row under
     /// the tiles. Adding a rule and reading again sit in the toolbar.
+    /// The time of the last read goes first when there is no room for all.
     private func controlBar(_ server: RemoteServer, snapshot: FirewallSnapshot) -> some View {
+        ViewThatFits(in: .horizontal) {
+            controls(server, snapshot: snapshot, showsReadTime: true)
+            controls(server, snapshot: snapshot, showsReadTime: false)
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 10)
+    }
+
+    private func controls(_ server: RemoteServer, snapshot: FirewallSnapshot, showsReadTime: Bool) -> some View {
         HStack(spacing: 10) {
             if let bans = snapshot.bans {
                 Picker("Show", selection: $viewModel.section) {
@@ -184,6 +194,7 @@ struct FirewallTabView: View {
                         .tag(FirewallViewModel.Section.banned)
                 }
                 .pickerStyle(.segmented)
+                .tint(Theme.accentFill)
                 .labelsHidden()
                 .fixedSize()
             } else {
@@ -191,16 +202,17 @@ struct FirewallTabView: View {
             }
             if viewModel.section == .rules || snapshot.bans == nil {
                 NativeSearchField(text: $viewModel.searchText, placeholder: AppLocale.string("Search port, IP, comment"))
-                    .frame(maxWidth: 260)
+                    .frame(minWidth: 100, idealWidth: 200, maxWidth: 260)
             }
             Spacer(minLength: 8)
-            Text("Read \(snapshot.readAt, format: .relative(presentation: .named))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if showsReadTime {
+                Text("Read \(snapshot.readAt, format: .relative(presentation: .named))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             settingsMenu(server)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 10)
     }
 
     private func settingsMenu(_ server: RemoteServer) -> some View {
@@ -351,11 +363,11 @@ struct FirewallTabView: View {
                     }
                     Text(verbatim: FirewallLabels.destination(row.rule)).font(.body.monospaced()).lineLimit(1)
                     if row.number == viewModel.sshRowNumber {
-                        FirewallTag(text: "Your SSH", color: .accentColor)
+                        FirewallTag(text: "Your SSH", color: Theme.accent)
                             .help("This rule lets SignalBar's SSH connection in")
                     }
                     if viewModel.addedOutside.contains(row.rule) {
-                        FirewallTag(text: "New", color: .orange)
+                        FirewallTag(text: "New", color: Theme.warning)
                             .help("Added outside SignalBar since you last looked")
                     }
                 }
@@ -369,10 +381,10 @@ struct FirewallTabView: View {
                 HStack(spacing: 6) {
                     Text(verbatim: FirewallLabels.source(row.rule)).font(.body.monospaced()).lineLimit(1)
                     if viewModel.usesPreviousAddress(row) {
-                        FirewallTag(text: "Old IP", color: .orange)
+                        FirewallTag(text: "Old IP", color: Theme.warning)
                             .help("An address this Mac had before. Right-click to let the current one in instead.")
                     } else if !row.rule.sourceIsAny, FirewallViewModel.canonical(row.rule.source) == viewModel.myAddress.map(FirewallViewModel.canonical) {
-                        FirewallTag(text: "This Mac", color: .accentColor)
+                        FirewallTag(text: "This Mac", color: Theme.accent)
                     }
                 }
             }
@@ -390,6 +402,8 @@ struct FirewallTabView: View {
             }
             .width(56)
         }
+        // The selected row is filled with it, under white text.
+        .tint(Theme.accentFill)
         .contextMenu(forSelectionType: Int.self) { ids in
             if ids.count == 1, let id = ids.first, let row = viewModel.row(number: id) {
                 if viewModel.canManage, row.rule.isEditable {
@@ -441,6 +455,8 @@ struct FirewallTabView: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            // Follows the row: white on a selected one.
+            .foregroundStyle(.secondary)
             .disabled(viewModel.isBusy)
         }
     }
@@ -448,7 +464,7 @@ struct FirewallTabView: View {
     private func bansList(_ bans: [FirewallBan], error: String?) -> some View {
         List {
             if let error {
-                Text(verbatim: error).font(.caption.monospaced()).foregroundStyle(.red).textSelection(.enabled)
+                Text(verbatim: error).font(.caption.monospaced()).foregroundStyle(Theme.bad).textSelection(.enabled)
             }
             ForEach(bans, id: \.jail) { ban in
                 Section {
@@ -459,7 +475,7 @@ struct FirewallTabView: View {
                         HStack {
                             Text(verbatim: address).font(.body.monospaced()).textSelection(.enabled)
                             if let tag = addressTag(address) {
-                                FirewallTag(text: tag, color: .orange)
+                                FirewallTag(text: tag, color: Theme.warning)
                             }
                             Spacer()
                             if viewModel.canManage {
@@ -572,7 +588,7 @@ private struct FirewallSetupView: View {
                 HStack {
                     Spacer()
                     Button("Turn On") { viewModel.setAccess(access, watch: watch) }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .keyboardShortcut(.defaultAction)
                 }
             }
@@ -608,7 +624,7 @@ private struct FirewallToggleSheet: View {
             }
             switch result {
             case .failure(let error):
-                Text(verbatim: FirewallViewModel.message(for: error)).foregroundStyle(.red)
+                Text(verbatim: FirewallViewModel.message(for: error)).foregroundStyle(Theme.bad)
             case .success(let preview):
                 if preview.needsSafetyNet {
                     Text(verbatim: FirewallLabels.safetyNetNote(hasSystemdRun: viewModel.snapshot?.probe.hasSystemdRun == true))
@@ -630,6 +646,7 @@ private struct FirewallToggleSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .tint(Theme.accentFill)
                 .disabled(typedName.trimmingCharacters(in: .whitespaces) != serverName || (try? result?.get()) == nil)
             }
         }
@@ -721,10 +738,10 @@ struct FirewallActionBadge: View {
 
     private var color: Color {
         switch rule.action {
-        case .allow: .green
-        case .deny: .red
-        case .reject: .orange
-        case .limit: .blue
+        case .allow: Theme.good
+        case .deny: Theme.bad
+        case .reject: Theme.warning
+        case .limit: Theme.accent
         }
     }
 }
@@ -778,18 +795,18 @@ private struct FirewallNotice<Content: View>: View {
         switch style {
         case .progress: ProgressView().controlSize(.small)
         case .info: Image(systemName: "info.circle").foregroundStyle(.secondary)
-        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .warning: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        case .failure: Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
+        case .warning: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning)
+        case .failure: Image(systemName: "xmark.octagon.fill").foregroundStyle(Theme.bad)
         }
     }
 
     private var tint: Color {
         switch style {
         case .progress, .info: .secondary
-        case .success: .green
-        case .warning: .orange
-        case .failure: .red
+        case .success: Theme.good
+        case .warning: Theme.warning
+        case .failure: Theme.bad
         }
     }
 }

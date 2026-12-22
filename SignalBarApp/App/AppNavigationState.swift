@@ -1,4 +1,5 @@
 import Observation
+import SwiftUI
 
 /// Sidebar selection, shared between `ContentView` and whatever triggers
 /// navigation from outside the view hierarchy — currently just
@@ -37,9 +38,10 @@ final class AppNavigationState {
     var pendingNewTarget: Prefill?
     var pendingNewServer: Prefill?
 
-    /// Which Settings sub-page is open. Kept here rather than in the view so
-    /// the page survives switching sidebar tabs and back.
-    var settingsPath: [SettingsPage] = []
+    /// Which Settings sub-page is open.
+    /// The same type as every other page's path: all of them take turns in one
+    /// column, and SwiftUI crashes comparing a typed path with another page's.
+    var settingsPath = NavigationPath()
 
     private init() {}
 

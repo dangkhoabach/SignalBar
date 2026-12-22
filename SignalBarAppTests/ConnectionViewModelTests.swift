@@ -49,4 +49,15 @@ import Testing
         #expect(state.sidebarSelection == .connection)
         state.sidebarSelection = .domains
     }
+
+    /// Time the Mac slept, or pings nobody answered, is a hole in the chart.
+    @Test func theLatencyLineBreaksWhereNothingWasRead() {
+        func sample(_ minute: Double, _ internet: Double?) -> ConnectionViewModel.LatencySample {
+            .init(date: Date(timeIntervalSince1970: minute * 60), gateway: 1, provider: nil, internet: internet)
+        }
+        let samples = [sample(0, 10), sample(1, 11), sample(2, nil), sample(3, 12), sample(30, 13), sample(31, 14)]
+        #expect(ConnectionViewModel.segments(samples, \.internet).map { $0.compactMap(\.internet) } == [[10, 11], [12], [13, 14]])
+        #expect(ConnectionViewModel.segments(samples, \.provider).isEmpty)
+        #expect(ConnectionViewModel.segments([], \.internet).isEmpty)
+    }
 }

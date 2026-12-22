@@ -11,9 +11,14 @@ import SignalBarCore
 final class ConnectionViewModel {
     static let shared = ConnectionViewModel(database: AppDatabase.shared)
 
-    /// Live readings kept for the charts.
-    static let liveWindow: TimeInterval = 600
+    /// Latency is kept for an hour: read every few seconds while the page is
+    /// open and once a minute otherwise, so the page opens with the hour
+    /// already drawn. The figures beside it describe the last ten minutes.
+    static let latencyWindow: TimeInterval = 3600
+    static let statsWindow: TimeInterval = 600
+    static let throughputWindow: TimeInterval = 600
     static let latencyEverySecs = 5
+    nonisolated static let backgroundLatencyEverySecs: UInt64 = 60
     static let throughputEverySecs = 2
 
     struct LatencySample: Identifiable, Equatable {
@@ -59,6 +64,7 @@ final class ConnectionViewModel {
     private let monitor: ConnectionMonitor?
     private let repo: ConnectionRepository?
     private var liveTask: Task<Void, Never>?
+    private var backgroundTask: Task<Void, Never>?
     private var liveViewers = 0
     private var lastCounters: InterfaceCounters?
 
@@ -76,6 +82,15 @@ final class ConnectionViewModel {
         Task { [weak self] in
             await monitor.start { status in
                 Task { @MainActor in self?.apply(status) }
+            }
+        }
+        backgroundTask = backgroundTask ?? Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.liveTask == nil, self.status.refreshedAt != nil, self.status.path?.isSatisfied == true {
+                    await self.readLatency()
+                }
+                try? await Task.sleep(nanoseconds: Self.backgroundLatencyEverySecs * 1_000_000_000)
             }
         }
     }
@@ -133,7 +148,7 @@ final class ConnectionViewModel {
         defer { lastCounters = counters }
         guard let last = lastCounters, let rates = counters.rates(since: last) else { return }
         throughput.append(ThroughputSample(date: counters.readAt, inBitsPerSecond: rates.inBitsPerSecond, outBitsPerSecond: rates.outBitsPerSecond))
-        throughput.removeAll { $0.date < counters.readAt.addingTimeInterval(-Self.liveWindow) }
+        throughput.removeAll { $0.date < counters.readAt.addingTimeInterval(-Self.throughputWindow) }
     }
 
     private func readLatency() async {
@@ -144,12 +159,50 @@ final class ConnectionViewModel {
         let now = Date()
         latency.append(LatencySample(date: now, gateway: gateway.flatMap { replies[$0] },
                                      provider: provider.flatMap { replies[$0] }, internet: replies[internet]))
-        latency.removeAll { $0.date < now.addingTimeInterval(-Self.liveWindow) }
+        latency.removeAll { $0.date < now.addingTimeInterval(-Self.latencyWindow) }
     }
 
-    var gatewayStats: LatencyStats { LatencyStats(latency.map(\.gateway)) }
-    var providerStats: LatencyStats { LatencyStats(latency.map(\.provider)) }
-    var internetStats: LatencyStats { LatencyStats(latency.map(\.internet)) }
+    var gatewayStats: LatencyStats { LatencyStats(recentLatency().map(\.gateway)) }
+    var providerStats: LatencyStats { LatencyStats(recentLatency().map(\.provider)) }
+    var internetStats: LatencyStats { LatencyStats(recentLatency().map(\.internet)) }
+
+    /// The readings of the last `window` seconds before the newest one.
+    private func recentLatency(_ window: TimeInterval = statsWindow) -> ArraySlice<LatencySample> {
+        guard let newest = latency.last else { return [] }
+        return latency[(latency.lastIndex { $0.date < newest.date.addingTimeInterval(-window) } ?? -1).advanced(by: 1)...]
+    }
+
+    /// What each stretch of the way out adds now: Mac to router, router to
+    /// provider, provider to internet. Averaged over a minute, so one slow
+    /// ping doesn't make the figures jump.
+    var routeLegs: [RouteLeg] {
+        let recent = recentLatency(60)
+        return RouteLeg.split(
+            roundTrips: [LatencyStats(recent.map(\.gateway)).average, LatencyStats(recent.map(\.provider)).average,
+                         LatencyStats(recent.map(\.internet)).average],
+            reachesInternet: reachability == .online || reachability == .checking
+        )
+    }
+
+    /// The hour cut where nothing was read (the Mac slept, the app was
+    /// closed) or nothing answered, so the chart draws no line across it.
+    nonisolated static func segments(_ samples: [LatencySample], _ value: KeyPath<LatencySample, Double?>) -> [[LatencySample]] {
+        var segments: [[LatencySample]] = []
+        var previous: Date?
+        for sample in samples {
+            guard sample[keyPath: value] != nil else {
+                previous = nil
+                continue
+            }
+            if let previous, sample.date.timeIntervalSince(previous) <= Double(backgroundLatencyEverySecs) * 2.5 {
+                segments[segments.count - 1].append(sample)
+            } else {
+                segments.append([sample])
+            }
+            previous = sample.date
+        }
+        return segments
+    }
 
     // MARK: - Reading the status
 

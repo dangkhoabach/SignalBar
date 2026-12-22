@@ -119,7 +119,7 @@ struct RemoteServerFormView: View {
                 } footer: {
                     if !portText.isEmpty, port == nil {
                         Label("The port is a number from 1 to 65535.", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(Theme.warning)
                     }
                 }
                 authenticationSection
@@ -172,6 +172,7 @@ struct RemoteServerFormView: View {
                 Text("Password").tag(RemoteAuthMethod.password)
             }
             .pickerStyle(.segmented)
+            .tint(Theme.accentFill)
 
             switch authMethod {
             case .privateKey:
@@ -204,7 +205,7 @@ struct RemoteServerFormView: View {
                             RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)
                         }
                     if let keyFileError {
-                        Text(verbatim: keyFileError).font(.caption).foregroundStyle(.red)
+                        Text(verbatim: keyFileError).font(.caption).foregroundStyle(Theme.bad)
                     }
                 }
                 SecureField("Passphrase", text: $passphrase, prompt: Text("Only if the key has one"))
@@ -260,7 +261,7 @@ struct RemoteServerFormView: View {
                 if #unavailable(macOS 15) {
                     Text("Sending a sudo password needs macOS 15 or later.")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warning)
                 }
             }
         } header: {

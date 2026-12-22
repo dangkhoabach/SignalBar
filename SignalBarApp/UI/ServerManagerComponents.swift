@@ -14,11 +14,11 @@ struct StatusPill: View {
 
         var color: Color {
             switch self {
-            case .good: .green
-            case .warning: .orange
-            case .bad: .red
+            case .good: Theme.good
+            case .warning: Theme.warning
+            case .bad: Theme.bad
             case .neutral: .secondary
-            case .accent: .accentColor
+            case .accent: Theme.accent
             }
         }
     }
@@ -109,15 +109,18 @@ struct ServerDetailHeader: View {
                 .font(.title2)
                 .foregroundStyle(.secondary)
                 .frame(width: 36, height: 36)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.well, in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: "\(server.username)@\(server.host):\(server.port)")
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
                     .lineLimit(1)
-                HStack(spacing: 6) {
-                    if let osName, !osName.isEmpty {
-                        Text(verbatim: osName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        if let osName, !osName.isEmpty {
+                            Text(verbatim: osName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        ServerBadges(server: server)
                     }
                     ServerBadges(server: server)
                 }

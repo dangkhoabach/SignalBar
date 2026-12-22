@@ -6,10 +6,10 @@ import SwiftUI
 extension TargetStatus {
     var color: Color {
         switch self {
-        case .up: .green
-        case .down: .red
+        case .up: Theme.good
+        case .down: Theme.bad
         case .unchecked: .gray
-        case .paused: .orange
+        case .paused: Theme.warning
         case .disabled: .secondary
         }
     }

@@ -26,67 +26,98 @@ struct MenuBarPanelView: View {
 
 private struct MenuBarPanelContent: View {
     @Bindable private var model = MenuBarStatusViewModel.shared
+    @Bindable private var connection = ConnectionViewModel.shared
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            domains
-            if let network = model.network {
-                Divider()
-                NetworkPanelRow(summary: network)
-            }
-            if model.showsPublicIP, let ip = ConnectionViewModel.shared.primaryPublicIP {
-                Divider()
-                PublicIPPanelRow(ip: ip, holder: (ConnectionViewModel.shared.status.publicIPv4 ?? ConnectionViewModel.shared.status.publicIPv6)?.holder)
-            }
-            Divider()
-            footer
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var header: some View {
-        HStack {
-            Text(verbatim: "SignalBar").font(.headline)
-            Spacer()
-            Label {
-                Text(model.domainsLabel)
-            } icon: {
-                Image(systemName: model.hasDownTargets ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-            }
-            .font(.caption)
-            .foregroundStyle(model.hasDownTargets ? .red : .secondary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-    }
-
-    @ViewBuilder
-    private var domains: some View {
-        if model.downTargets.isEmpty {
-            Label(model.hasTargets ? "Every domain is up." : "No domains yet.",
-                  systemImage: model.hasTargets ? "checkmark.circle" : "globe")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-        } else {
-            VStack(spacing: 2) {
+            VStack(spacing: 12) {
+                domains
                 ForEach(model.downTargets.prefix(MenuBarPanelView.listedLimit)) { overview in
-                    DownTargetRow(overview: overview)
+                    DownTargetRow(overview: overview, outage: model.outages[overview.id])
                 }
                 if model.downTargets.count > MenuBarPanelView.listedLimit {
                     Text("And \(model.downTargets.count - MenuBarPanelView.listedLimit) more")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .padding(.top, 2)
+                        .padding(.horizontal, 14)
+                }
+                network
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 12)
+            Rectangle().fill(Theme.line).frame(height: 1)
+            footer
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .tint(Theme.accent)
+    }
+
+    private var header: some View {
+        HStack {
+            Text(verbatim: "SignalBar").font(.system(size: 16, weight: .bold))
+            Spacer()
+            if !model.downTargets.isEmpty {
+                StatusPill("\(model.downTargets.count) down", systemImage: "exclamationmark.triangle", tone: .bad)
+            } else if model.summary.monitored > 0 {
+                StatusPill("All up", systemImage: "checkmark", tone: .good)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 15)
+        .padding(.bottom, 12)
+    }
+
+    private var domains: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.hasTargets {
+                HStack(alignment: .firstTextBaseline) {
+                    Group {
+                        if model.summary.monitored == 0 {
+                            Text("None watched")
+                        } else {
+                            Text("\(model.summary.up) of \(model.summary.monitored) up")
+                        }
+                    }
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    Spacer()
+                    Text("last 24 h").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                }
+                // Keeps its place while the day is read, so the panel opens
+                // at its full height.
+                Group {
+                    if let day = model.day {
+                        CheckBars(timeline: day, showsReadout: false)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(height: 34)
+            } else {
+                Label("No domains yet.", systemImage: "waveform.path.ecg").foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+        .help(model.domainsLabel)
+    }
+
+    @ViewBuilder
+    private var network: some View {
+        let ip = model.showsPublicIP ? connection.primaryPublicIP : nil
+        if model.network != nil || ip != nil {
+            VStack(spacing: 0) {
+                if let summary = model.network { NetworkPanelRow(summary: summary) }
+                if model.network != nil, ip != nil { Rectangle().fill(Theme.line).frame(height: 1) }
+                if let ip {
+                    PublicIPPanelRow(ip: ip, holder: (connection.status.publicIPv4 ?? connection.status.publicIPv6)?.holder,
+                                     latency: connection.latency.last?.internet)
                 }
             }
-            .padding(6)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .cardSurface()
         }
     }
 
@@ -98,19 +129,19 @@ private struct MenuBarPanelContent: View {
             Spacer()
             footerButton("Quit SignalBar", systemImage: "power") { NSApp.terminate(nil) }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private func footerButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 13))
-                .frame(width: 28, height: 24)
+                .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.text2)
         .help(title)
         .accessibilityLabel(title)
     }
@@ -128,33 +159,28 @@ private struct NetworkPanelRow: View {
             AppNavigationState.shared.sidebarSelection = .networkDevices
             WindowPresenter.showMainWindow()
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "laptopcomputer.and.iphone").foregroundStyle(.secondary)
-                Text("Network: \(summary.online)/\(summary.devices) online")
+            HStack(spacing: 11) {
+                Image(systemName: "laptopcomputer.and.iphone").foregroundStyle(Theme.accent).frame(width: 18)
+                Text("\(summary.online) of \(summary.devices) devices online").fontWeight(.medium).lineLimit(1)
                 Spacer(minLength: 0)
                 if summary.conflictsRecently > 0 {
                     Label { Text(summary.conflictsRecently, format: .number) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warning)
                         .help("IP conflicts today")
                 }
                 if summary.watchedOffline > 0 {
                     Label { Text(summary.watchedOffline, format: .number) } icon: { Image(systemName: "eye.slash") }
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.bad)
                         .help("Watched devices offline")
                 }
                 if summary.newRecently > 0 {
-                    Text("\(summary.newRecently) new").foregroundStyle(Color.accentColor)
+                    StatusPill("\(summary.newRecently) new", tone: .accent)
                 }
             }
-            .font(.callout)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-            .background(isHovered ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .panelRow(isHovered: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .padding(6)
     }
 }
 
@@ -162,6 +188,8 @@ private struct NetworkPanelRow: View {
 private struct PublicIPPanelRow: View {
     let ip: String
     let holder: String?
+    /// The last round trip to the internet.
+    let latency: Double?
     @State private var isHovered = false
     @State private var copied = false
 
@@ -174,27 +202,41 @@ private struct PublicIPPanelRow: View {
                 copied = false
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "globe").foregroundStyle(.secondary)
-                Text("Public IP")
-                Text(verbatim: ip).monospacedDigit().lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 11) {
+                Image(systemName: "globe").foregroundStyle(Theme.accent).frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: ip).fontWeight(.medium).monospacedDigit().lineLimit(1).truncationMode(.middle)
+                    if !details.isEmpty {
+                        Text(verbatim: details).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 0)
                 if copied {
-                    Text("Copied").foregroundStyle(.secondary)
-                } else if let holder {
-                    Text(verbatim: holder).foregroundStyle(.secondary).lineLimit(1)
+                    Text("Copied").font(.callout).foregroundStyle(Theme.muted)
+                } else {
+                    Image(systemName: "doc.on.doc").foregroundStyle(Theme.muted)
                 }
             }
-            .font(.callout)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-            .background(isHovered ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .panelRow(isHovered: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help("Copy the public IP")
-        .padding(6)
+        .accessibilityLabel(Text("Public IP") + Text(verbatim: " \(ip)"))
+        .accessibilityHint("Copy the public IP")
+    }
+
+    private var details: String {
+        [holder, latency.map { formatMilliseconds($0) }].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+private extension View {
+    func panelRow(isHovered: Bool) -> some View {
+        padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .background(isHovered ? Color.primary.opacity(0.06) : .clear)
     }
 }
 
@@ -202,7 +244,9 @@ private struct PublicIPPanelRow: View {
 /// main window.
 private struct DownTargetRow: View {
     let overview: TargetOverview
+    let outage: Outage?
     @State private var isHovered = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Button {
@@ -210,23 +254,34 @@ private struct DownTargetRow: View {
             AppNavigationState.shared.handleNotificationRoute("/targets/\(overview.id)")
             WindowPresenter.showMainWindow()
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            HStack(spacing: 11) {
+                Image(systemName: "exclamationmark.triangle").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.bad)
+                    .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: overview.target.name).lineLimit(1)
-                    Text(verbatim: overview.latestCheck?.errorMessage ?? overview.target.url)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    Text(verbatim: overview.target.name).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                    detail.font(.system(size: 12)).foregroundStyle(Theme.text2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
             .contentShape(Rectangle())
-            .background(isHovered ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(isHovered ? Color.primary.opacity(0.06) : .clear, in: shape)
+            .background(Theme.badSoft, in: shape)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+
+    private var detail: Text {
+        let error = overview.latestCheck?.errorMessage.map(CheckFailure.describe) ?? overview.target.url
+        guard let outage, let duration = DomainSummary.duration(since: outage.since, width: .abbreviated, locale: locale) else {
+            return Text(verbatim: error)
+        }
+        return Text("Down \(duration)") + Text(verbatim: " · \(error)")
     }
 }

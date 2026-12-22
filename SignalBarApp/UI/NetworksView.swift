@@ -25,7 +25,8 @@ struct NetworksView: View {
                 sourcesSection
             }
             .listStyle(.inset)
-            .navigationTitle("Networks")
+            .themedPage()
+            .pageTitle("Networks")
             .navigationDestination(for: Int64.self) { NetworkSourceDetailView(sourceID: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -43,7 +44,7 @@ struct NetworksView: View {
             }
         }
         .onAppear { viewModel.start() }
-        .onChange(of: navigationState.pendingSourceID) { _, id in
+        .onChange(of: navigationState.pendingSourceID, initial: true) { _, id in
             guard let id else { return }
             navigationPath = NavigationPath([id])
             navigationState.pendingSourceID = nil
@@ -90,12 +91,13 @@ struct NetworksView: View {
     private var subnetsSection: some View {
         Section {
             if viewModel.subnets.isEmpty {
-                Text("No subnets yet. Add the ones you manage; only those are ever scanned.").foregroundStyle(.secondary)
+                Text("No subnets yet. Add the ones you manage; only those are ever scanned.").foregroundStyle(Theme.muted)
+                    .cardPadding().cardRow(isFirst: true, isLast: true)
             }
             // Rows are keyed by kind as well as id: a subnet and a source can
             // share an id, and one List would then reuse a subnet's row for
             // the source.
-            ForEach(viewModel.subnets, id: \.cidr) { subnet in
+            ForEach(Array(viewModel.subnets.enumerated()), id: \.element.cidr) { index, subnet in
                 SubnetRow(subnet: subnet)
                     .contextMenu {
                         Button("Edit…") { editingSubnet = subnet }
@@ -104,25 +106,28 @@ struct NetworksView: View {
                         Button("Delete…", role: .destructive) { pendingDeleteSubnet = subnet }
                     }
                     .onTapGesture(count: 2) { editingSubnet = subnet }
+                    .cardRow(isFirst: index == 0, isLast: index == viewModel.subnets.count - 1)
             }
             // A row rather than the section's footer, which this list style
             // cuts to one line.
             Text("A subnet this Mac is on is scanned directly and finds every device, even ones that block ping. Others are pinged through the router; add the router over SNMP to see their MAC addresses.")
-                .font(.caption).foregroundStyle(.secondary)
-                .listRowSeparator(.hidden)
+                .font(.caption).foregroundStyle(Theme.muted)
+                .pageRow(top: 8)
         } header: {
-            Text("Subnets")
+            CardHeader(title: Text("Subnets"))
         }
     }
 
     private var suggestionsSection: some View {
-        Section("Suggested") {
-            ForEach(viewModel.localSuggestions, id: \.self) { network in
-                suggestionRow(network, origin: AppLocale.string("This Mac is on it"))
+        let local = viewModel.localSuggestions
+        let all = local + suggestions
+        return Section {
+            ForEach(Array(all.enumerated()), id: \.element) { index, network in
+                suggestionRow(network, origin: index < local.count ? AppLocale.string("This Mac is on it") : suggestionSource ?? "")
+                    .cardRow(isFirst: index == 0, isLast: index == all.count - 1)
             }
-            ForEach(suggestions, id: \.self) { network in
-                suggestionRow(network, origin: suggestionSource ?? "")
-            }
+        } header: {
+            CardHeader(title: Text("Suggested"))
         }
     }
 
@@ -137,6 +142,7 @@ struct NetworksView: View {
                 }
             }
         }
+        .cardPadding()
     }
 
     // MARK: Sources
@@ -145,9 +151,10 @@ struct NetworksView: View {
         Section {
             if viewModel.sources.isEmpty {
                 Text("No sources yet. A router read over SNMP shows the devices of every VLAN it routes, with their MAC addresses; a DHCP server shows who was given which address.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
+                    .cardPadding().cardRow(isFirst: true, isLast: true)
             }
-            ForEach(viewModel.sources, id: \.keychainRef) { source in
+            ForEach(Array(viewModel.sources.enumerated()), id: \.element.keychainRef) { index, source in
                 SourceRow(source: source, onOpen: { if let id = source.id { navigationPath.append(id) } })
                     .contextMenu {
                         Button("Edit…") { editingSource = source }
@@ -173,9 +180,10 @@ struct NetworksView: View {
                         Divider()
                         Button("Delete…", role: .destructive) { pendingDeleteSource = source }
                     }
+                    .cardRow(isFirst: index == 0, isLast: index == viewModel.sources.count - 1)
             }
         } header: {
-            Text("Routers, switches and DHCP")
+            CardHeader(title: Text("Routers, switches and DHCP"))
         }
     }
 }
@@ -210,7 +218,7 @@ private struct SubnetRow: View {
                 Button("Scan Now") { viewModel.scan(subnetID: id) }
             }
         }
-        .padding(.vertical, 4)
+        .cardPadding()
         .contentShape(Rectangle())
     }
 
@@ -249,13 +257,13 @@ private struct SourceRow: View {
                 HStack(spacing: 6) {
                     Text(source.name).font(.headline)
                     Text(source.kind.label).foregroundStyle(.secondary)
-                    if !source.enabled { Text("Paused").foregroundStyle(.orange) }
+                    if !source.enabled { Text("Paused").foregroundStyle(Theme.warning) }
                 }
                 Group {
                     if let message = viewModel.sourceMessages[id] {
                         Text(message)
                     } else if let error = source.lastError {
-                        Text(error).foregroundStyle(.red)
+                        Text(error).foregroundStyle(Theme.bad)
                     } else if let success = source.lastSuccessAt {
                         HStack(spacing: 4) {
                             Text("Read")
@@ -282,7 +290,7 @@ private struct SourceRow: View {
                 Button("Interfaces", action: onOpen)
             }
         }
-        .padding(.vertical, 4)
+        .cardPadding()
     }
 }
 
@@ -309,7 +317,7 @@ struct NetworkSourceDetailView: View {
                         LabeledContent("Read") { Text(success, format: .relative(presentation: .named)) }
                     }
                     if let error = source.lastError {
-                        LabeledContent("Last error") { Text(error).foregroundStyle(.red).multilineTextAlignment(.trailing) }
+                        LabeledContent("Last error") { Text(error).foregroundStyle(Theme.bad).multilineTextAlignment(.trailing) }
                     }
                 }
             }
@@ -317,7 +325,7 @@ struct NetworkSourceDetailView: View {
                 Section(interface.name) { trafficChart(interface) }
             }
             Section {
-                Toggle("Show interfaces that are down", isOn: $showsDownInterfaces)
+                Toggle("Show interfaces that are down", isOn: $showsDownInterfaces).tint(Theme.accentFill)
                 // Only interfaces reported down are hidden; a device that
                 // doesn't report status at all still lists its interfaces.
                 ForEach(interfaces.filter { showsDownInterfaces || $0.operStatus != 2 }) { interface in
@@ -325,7 +333,7 @@ struct NetworkSourceDetailView: View {
                         selectedInterface = interface.ifIndex
                     } label: {
                         HStack {
-                            Circle().fill(interface.isUp ? Color.green : interface.operStatus == nil ? Color.secondary : Color.secondary.opacity(0.4))
+                            Circle().fill(interface.isUp ? Theme.good : interface.operStatus == nil ? Color.secondary : Color.secondary.opacity(0.4))
                                 .frame(width: 8, height: 8)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(interface.name)
@@ -350,7 +358,7 @@ struct NetworkSourceDetailView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(source?.name ?? "")
+        .pageTitle(verbatim: source?.name ?? "")
         .onAppear { interfaces = viewModel.interfaces(sourceID: sourceID) }
         .onChange(of: source?.lastSuccessAt) { _, _ in interfaces = viewModel.interfaces(sourceID: sourceID) }
     }

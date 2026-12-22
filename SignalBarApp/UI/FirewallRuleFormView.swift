@@ -138,6 +138,7 @@ struct FirewallRuleFormView: View {
                         Text("Reject").tag(FirewallRuleAction.reject)
                     }
                     .pickerStyle(.segmented)
+                    .tint(Theme.accentFill)
                     Text(actionHelp).font(.caption).foregroundStyle(.secondary)
                 }
                 Section("To this server") {
@@ -332,7 +333,7 @@ struct FirewallRuleFormView: View {
                 let publics = viewModel.currentPublicAddresses
                 if !publics.isEmpty, !publics.map(FirewallViewModel.canonical).contains(FirewallViewModel.canonical(mine)) {
                     Text("It isn't this Mac's public address (\(publics.joined(separator: ", "))): the connection goes through a VPN or a private network.")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(Theme.warning)
                 }
             }
         }
@@ -354,7 +355,7 @@ struct FirewallRuleFormView: View {
         case .success(let preview):
             if preview.narrowsSSH {
                 Label("SSH from this Mac will only get in through this address. If it changes, SignalBar can't reach the server any more.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Theme.warning)
             }
             Text(verbatim: preview.change.commands.map { "sudo " + FirewallViewModel.shortUFW($0) }.joined(separator: "\n"))
                 .font(.callout.monospaced())
@@ -373,7 +374,7 @@ struct FirewallRuleFormView: View {
             }
         case .failure(let error):
             Label(FirewallViewModel.message(for: error), systemImage: "xmark.octagon.fill")
-                .font(.callout).foregroundStyle(.red)
+                .font(.callout).foregroundStyle(Theme.bad)
         case nil:
             EmptyView()
         }

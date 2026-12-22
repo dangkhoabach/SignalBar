@@ -15,8 +15,8 @@ extension NetworkDeviceState {
 
     var color: Color {
         switch self {
-        case .online: .green
-        case .offline: .red
+        case .online: Theme.good
+        case .offline: Theme.bad
         case .unknown: .secondary
         }
     }
@@ -178,10 +178,10 @@ extension NetworkViewModel.AddressState {
 
     var color: Color {
         switch self {
-        case .used: .green
-        case .assigned: .blue
-        case .reserved: .purple
-        case .conflict: .red
+        case .used: Theme.good
+        case .assigned: Theme.accent
+        case .reserved: Color(light: 0x8B3FC4, dark: 0xD8A6FF)
+        case .conflict: Theme.bad
         case .free: .gray.opacity(0.35)
         case .unknown: .gray.opacity(0.12)
         }
@@ -206,7 +206,7 @@ struct NetworkStatusLabel: View {
     }
 
     private var color: Color {
-        if row.hasConflict { return .orange }
+        if row.hasConflict { return Theme.warning }
         if row.isStale { return .yellow }
         return row.device.state.color
     }
