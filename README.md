@@ -6,7 +6,7 @@ A native macOS menu bar app that watches your websites and servers: uptime, SSL 
 expiry, and remote Linux servers over SSH. Built to run all day in the background at near-zero
 idle cost.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/domains-dark.webp"><img src="docs/screenshots/domains-light.webp" alt="Domains, grouped by root domain"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/domains-dark.webp"><img src="docs/screenshots/domains-light.webp" alt="Domains: how many are up, the last 24 hours as a heartbeat, and a bar for every stretch of the day"></picture>
 
 ## Features
 
@@ -18,7 +18,10 @@ idle cost.
   `whois` otherwise. Some ccTLDs (`.vn`, for example) don't publish it through any method.
 - **Groups**: targets group by root domain (subdomains fold under it), with drag-and-drop
   reordering of targets and groups and inline renaming.
-- **Pause and resume**: snooze a target for 30 minutes, 1, 4 or 24 hours, or indefinitely.
+- **The last 24 hours at a glance**: a heartbeat over all domains and a bar for every stretch of the
+  day on each row. A domain that is down comes first, with since when and why.
+- **Pause, resume and mute**: snooze a target for 30 minutes, 1, 4 or 24 hours, or indefinitely, or
+  mute it: it is still checked and shown as down, but sends no alerts.
 - **Server Manager**: manage remote Linux servers over SSH, including systemd services, nginx
   config and reload, log tailing and live CPU, RAM and disk stats. Every action is allowlisted
   per server (no free-form shell), host keys are pinned on first contact, credentials stay in
@@ -41,8 +44,8 @@ idle cost.
 - **Connection**: how this Mac reaches the internet. Public IPv4 and IPv6 with the provider and
   country, double NAT and carrier-grade NAT, the local addresses and DHCP lease, Wi-Fi signal,
   channel and standard, the DNS servers in use and how fast they answer, VPN tunnels and proxies,
-  and live latency to the router, the provider and the internet, with a history of public
-  addresses and an optional alert when it changes.
+  and the route to the internet with the delay of each leg and the last hour of latency, with a
+  history of public addresses and an optional alert when it changes.
 - **Tools**: ping (IPv4 and IPv6, with statistics and a chart), traceroute with an mtr-style
   mode that keeps running and shows the loss at each hop, DNS lookups of any record type against
   one server or several side by side, a TCP port check, whois, an HTTP check (redirects, timing of
@@ -68,7 +71,7 @@ macOS 14 or later.
 ## Install
 
 Download the latest version from
-[apps.dangkhoabach.vn/dkb-monitor](https://apps.dangkhoabach.vn/dkb-monitor).
+[apps.dangkhoabach.vn/signalbar](https://apps.dangkhoabach.vn/signalbar).
 
 The app is not signed with an Apple Developer ID, so macOS blocks the first launch. Open it
 once from **System Settings → Privacy & Security → Open Anyway**. Updates then arrive through
@@ -97,8 +100,9 @@ Only subnets you add are scanned, and only private address ranges can be added.
   DNS resolver answers for the Mac. That is done when the app starts, when the Mac changes
   networks and every 10 minutes; turn it off in Settings › Network and none of them is asked.
   Each refresh also pings 1.1.1.1, traces the first three hops towards it and times one lookup
-  of `www.apple.com` at each DNS server in use. Live latency (pings to the router, the
-  provider's first hop and 1.1.1.1) is measured only while the Connection page is open.
+  of `www.apple.com` at each DNS server in use. Latency (pings to the router, the
+  provider's first hop and 1.1.1.1) is measured every 5 seconds while the Connection page is open
+  and once a minute otherwise, with the lookups on or off. The last hour is kept in memory only.
 - **Tools** run only when you start them and keep nothing once the app quits. Ping and
   traceroute use unprivileged ICMP sockets; a port check is a plain TCP connection to each port,
   at most 1,024 ports; whois runs the system's `/usr/bin/whois`. Traceroute asks RIPEstat which
@@ -117,11 +121,12 @@ Only subnets you add are scanned, and only private address ranges can be added.
   router over SNMP instead.
 - **MAC addresses.** macOS doesn't give apps the MAC addresses of other devices, so devices
   found by scanning are listed by IP address. Add the router over SNMP, or a DHCP source, to
-  see their MAC addresses and manufacturers.
+  see their MAC addresses.
 - **Credentials** for SNMP and routers are kept in the Keychain. A DHCP server read over SSH
   uses a server from the Server Manager; its lease file is added to that server's allowlist.
-- Manufacturer names come from the IEEE registry bundled with the app
-  (`scripts/update-oui.sh`), never from an online lookup.
+- Manufacturer names are looked up in a table inside the app, never online. That table is still
+  empty, so the column stays blank until it is built from the IEEE registry
+  (`scripts/update-oui.sh`).
 
 ## How it works
 
@@ -151,8 +156,8 @@ The app target uses automatic signing with no team, so a local build is ad-hoc s
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 404 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 67 tests
+cd SignalBarCore && swift test   # 429 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 82 tests
 ```
 
 The firewall tests that need a real server are skipped unless the lab container is running: see
