@@ -511,6 +511,19 @@ private struct QualityCard: View {
          AppLocale.string("Provider"): ConnectionChartColor.third]
     }
 
+    /// Apart from the chart, with every type written out: older compilers
+    /// ran out of time on the whole expression.
+    @ChartContentBuilder
+    private func latencyMarks(at date: Date, value: Double, name: String, line: String, isMain: Bool) -> some ChartContent {
+        if isMain {
+            AreaMark(x: .value("Time", date), y: .value("ms", value), series: .value("Target", line), stacking: .unstacked)
+                .foregroundStyle(ConnectionChartColor.first.opacity(0.16))
+        }
+        LineMark(x: .value("Time", date), y: .value("ms", value), series: .value("Target", line))
+            .foregroundStyle(by: .value("Target", name))
+            .lineStyle(StrokeStyle(lineWidth: isMain ? 2 : 1.5))
+    }
+
     /// The internet's line over its own area; the router and the provider
     /// under it as thinner lines, to see which of them a peak comes from.
     private var latencyChart: some View {
@@ -524,16 +537,9 @@ private struct QualityCard: View {
             Chart {
                 ForEach(series, id: \.0) { name, keyPath in
                     ForEach(Array(ConnectionViewModel.segments(model.latency, keyPath).enumerated()), id: \.offset) { index, segment in
+                        let line = "\(name) \(index)"
                         ForEach(segment) { sample in
-                            let value = sample[keyPath: keyPath] ?? 0
-                            if name == internet {
-                                AreaMark(x: .value("Time", sample.date), y: .value("ms", value), series: .value("Target", "\(name) \(index)"),
-                                         stacking: .unstacked)
-                                    .foregroundStyle(ConnectionChartColor.first.opacity(0.16))
-                            }
-                            LineMark(x: .value("Time", sample.date), y: .value("ms", value), series: .value("Target", "\(name) \(index)"))
-                                .foregroundStyle(by: .value("Target", name))
-                                .lineStyle(StrokeStyle(lineWidth: name == internet ? 2 : 1.5))
+                            latencyMarks(at: sample.date, value: sample[keyPath: keyPath] ?? 0, name: name, line: line, isMain: name == internet)
                         }
                     }
                 }
