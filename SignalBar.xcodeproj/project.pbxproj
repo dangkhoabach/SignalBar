@@ -66,6 +66,7 @@
 		76246051DDC64CD008CDDBE5 /* TargetStatus+Color.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC9F0573094EA0FDAF709A4 /* TargetStatus+Color.swift */; };
 		7CC1C87CBD081E24ACFC37EF /* RemoteBulkActionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BE95472F29E17E4674D52F /* RemoteBulkActionSheet.swift */; };
 		7F4A8A917B15C7D8A0DA588F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE26A5986D4261393D37FD33 /* Assets.xcassets */; };
+		C97E30D1A86B4F25B0E4D613 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C04E7B52D94F6E8B3D1702 /* AppIcon.icon */; };
 		7FC8EBB31BACCD96B0EAFBE3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FC3214287A5FAC92770E67C4 /* Localizable.xcstrings */; };
 		885C305BC56C866B04DFD8A9 /* SignalBarCore in Frameworks */ = {isa = PBXBuildFile; productRef = B4840235DA0EE2DB14A02726 /* SignalBarCore */; };
 		88725D19DFB852E73843A827 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5493A485F9C5702408534D88 /* SettingsView.swift */; };
@@ -185,6 +186,7 @@
 		DBDE6F2550A231B81856A359 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		E6D8573E598127E948F3F6BC /* SignalBarAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SignalBarAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE26A5986D4261393D37FD33 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1C04E7B52D94F6E8B3D1702 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		F5DAF18BEBBE30CFCFD75BC6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		30E7CDF636178F01BD2A37B7 /* AboutWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutWindow.swift; sourceTree = "<group>"; };
 		F6F2B4268E57D6E7A74AD128 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
@@ -300,6 +302,7 @@
 			children = (
 				15BF2CCC5948FD217A5FF8C4 /* InfoPlist.xcstrings */,
 				EE26A5986D4261393D37FD33 /* Assets.xcassets */,
+				A1C04E7B52D94F6E8B3D1702 /* AppIcon.icon */,
 				FC3214287A5FAC92770E67C4 /* Localizable.xcstrings */,
 			);
 			path = Resources;
@@ -467,6 +470,7 @@
 			files = (
 				D505AE9A42C2A8EA4E648C44 /* InfoPlist.xcstrings in Resources */,
 				7F4A8A917B15C7D8A0DA588F /* Assets.xcassets in Resources */,
+				C97E30D1A86B4F25B0E4D613 /* AppIcon.icon in Resources */,
 				7FC8EBB31BACCD96B0EAFBE3 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
