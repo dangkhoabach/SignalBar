@@ -302,12 +302,14 @@ struct FirewallTabView: View {
                         Text("Lines of the rule files that couldn't be read and aren't shown: \(snapshot.skippedLines).")
                     }
                 }
-                if !viewModel.canManage {
-                    FirewallNotice(style: .info) {
-                        Text("View only. Choose View and Change in the menu next to the search to edit the rules.")
-                    }
-                }
+                if !viewModel.canManage { viewOnlyNotice }
             }
+        }
+    }
+
+    private var viewOnlyNotice: some View {
+        FirewallNotice(style: .info) {
+            Text("View only. Choose View and Change in the menu next to the search to edit the rules.")
         }
     }
 
@@ -345,8 +347,73 @@ struct FirewallTabView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            skeleton
         }
+    }
+
+    /// The tab while the first read runs: the tiles, the row of controls and
+    /// the table, each where it will be.
+    private var skeleton: some View {
+        VStack(spacing: 0) {
+            if !viewModel.canManage { viewOnlyNotice.skeleton() }
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(0..<4) { index in
+                    ServerSummaryTile(title: "Incoming by Default", systemImage: "shield", value: Text("Active")) {
+                        if index == 0, viewModel.canManage {
+                            Button("Turn Off…") {}.controlSize(.small)
+                        } else {
+                            Text("Rules below are enforced")
+                        }
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            HStack(spacing: 10) {
+                SkeletonBlock(width: 140, height: 22)
+                SkeletonBlock(width: 200, height: 22)
+                Spacer(minLength: 8)
+                SkeletonBlock(width: 130, height: 22)
+            }
+            .skeleton()
+            .padding(.horizontal)
+            .padding(.bottom, 10)
+            Divider()
+            // An overlay: the rows are cut to the room there is.
+            Color.clear
+                .overlay(alignment: .top) {
+                    VStack(spacing: 0) {
+                        skeletonRow(-1).frame(height: 32).padding(.bottom, 4)
+                        ForEach(0..<12) { skeletonRow($0).frame(height: 24) }
+                    }
+                }
+                .clipped()
+                .skeleton()
+        }
+        .redacted(reason: .placeholder)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
+    }
+
+    /// The columns' own ideal widths, shared out as the table does.
+    private static let columnWidths: [CGFloat] = [44, 230, 80, 170, 160, 90, 56]
+
+    /// One row of the table's columns; -1 is their titles.
+    private func skeletonRow(_ row: Int) -> some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(Self.columnWidths.indices, id: \.self) { column in
+                    let width: CGFloat = proxy.size.width * Self.columnWidths[column] / 830
+                    let text: CGFloat = row < 0 ? 0.35 : SkeletonBlock.fraction(row + column) * 0.75
+                    // The last column holds the row's buttons.
+                    SkeletonBlock(width: column == 6 ? 0 : width * text, height: row < 0 ? 8 : 10)
+                        .frame(width: width, height: proxy.size.height, alignment: .leading)
+                }
+            }
+        }
+        .padding(.horizontal)
     }
 
     private var rulesTable: some View {

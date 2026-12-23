@@ -55,13 +55,23 @@ extension Color {
 
 /// A `GroupBox` as a card: its title above, its content on the card.
 struct CardGroupBoxStyle: GroupBoxStyle {
+    @Environment(\.redactionReasons) private var redaction
+
     func makeBody(configuration: Configuration) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             configuration.label.font(.headline)
-            configuration.content
-                .padding(6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .cardSurface()
+            Group {
+                // Inside the card, so the band crosses the blocks and not the
+                // card itself.
+                if redaction.contains(.placeholder) {
+                    configuration.content.skeleton()
+                } else {
+                    configuration.content
+                }
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .cardSurface()
         }
     }
 }

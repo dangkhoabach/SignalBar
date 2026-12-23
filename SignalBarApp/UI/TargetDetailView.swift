@@ -23,40 +23,16 @@ struct TargetDetailView: View {
                     .padding()
                 }
                 .pageTitle(verbatim: detail.target.name)
+            } else if viewModel.targetId != nil {
+                // Read before the first frame, so nothing here is on its way.
+                ContentUnavailableView("Domain not found", systemImage: "questionmark.circle", description: Text("It was deleted."))
             } else {
-                skeleton
+                // Something to appear, or `onAppear` below never runs.
+                Color.clear
             }
         }
         .onAppear { viewModel.start(targetId: targetId) }
         .onDisappear { viewModel.stop() }
-    }
-
-    /// `detail` loads via a synchronous DB read (near-instant in practice),
-    /// but a skeleton still reads better than a bare spinner floating in
-    /// otherwise-empty space — the stat tiles, chart, and table all have a
-    /// fixed, well-known shape ahead of time, which is exactly what
-    /// `.redacted(reason: .placeholder)` is for.
-    private var skeleton: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top, spacing: 12) {
-                    tile("Uptime (24h)", systemImage: "clock.arrow.circlepath", value: "00.0%")
-                    tile("Uptime (7d)", systemImage: "calendar", value: "00.0%")
-                    tile("Incidents", systemImage: "exclamationmark.triangle", value: "0")
-                }
-                VStack(alignment: .leading) {
-                    Text("Latency").font(.headline)
-                    Color.clear.frame(height: 160)
-                        .overlay(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
-                }
-                VStack(alignment: .leading) {
-                    Text("History").font(.headline)
-                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(minHeight: 200)
-                }
-            }
-            .padding()
-        }
-        .redacted(reason: .placeholder)
     }
 
     private func statTiles(_ detail: TargetDetail) -> some View {

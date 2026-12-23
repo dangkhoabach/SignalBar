@@ -10614,6 +10614,36 @@
           }
         }
       }
+    },
+    "Server not found" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy máy chủ"
+          }
+        }
+      }
+    },
+    "Domain not found" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy domain"
+          }
+        }
+      }
+    },
+    "It was deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục này đã bị xóa."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

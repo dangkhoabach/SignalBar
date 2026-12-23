@@ -75,8 +75,11 @@ struct RemoteServerDetailView: View {
                     )
                     .environment(\.locale, AppLocale.selected.locale)
                 }
+            } else if viewModel.isMissing {
+                ContentUnavailableView("Server not found", systemImage: "questionmark.circle", description: Text("It was deleted."))
             } else {
-                detailSkeleton
+                // Something to appear, or `onAppear` below never runs.
+                Color.clear
             }
         }
         .onAppear {
@@ -228,10 +231,11 @@ struct RemoteServerDetailView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 20)
             Text(verbatim: name).font(.body.monospaced())
-            if isChecking {
-                ProgressView().controlSize(.small)
+            if isChecking, state == nil {
+                SkeletonBlock(width: 72, height: 17).skeleton()
             } else {
                 serviceStatePill(state)
+                if isChecking { ProgressView().controlSize(.small) }
             }
             Spacer()
             switch state {
@@ -407,7 +411,7 @@ struct RemoteServerDetailView: View {
                 Divider()
 
                 if viewModel.isLoadingConfig {
-                    configSkeleton
+                    textSkeleton
                 } else {
                     TextEditor(text: $viewModel.configEditorText)
                         .font(.system(.body, design: .monospaced))
@@ -457,10 +461,12 @@ struct RemoteServerDetailView: View {
         }
     }
 
+    private var log: String { viewModel.logOutput ?? "" }
+
     private var filteredLog: String {
         let filter = logFilter.trimmingCharacters(in: .whitespaces)
-        guard !filter.isEmpty else { return viewModel.logOutput }
-        return viewModel.logOutput.split(separator: "\n", omittingEmptySubsequences: false)
+        guard !filter.isEmpty else { return log }
+        return log.split(separator: "\n", omittingEmptySubsequences: false)
             .filter { $0.localizedCaseInsensitiveContains(filter) }
             .joined(separator: "\n")
     }
@@ -488,7 +494,8 @@ struct RemoteServerDetailView: View {
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
-                        Text(viewModel.logOutput.isEmpty ? AppLocale.string("No output yet.") : filteredLog)
+                        Text(log.isEmpty ? AppLocale.string("No output yet.") : filteredLog)
+                            .opacity(viewModel.isReadingLog ? 0 : 1)
                             .font(.caption.monospaced())
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -497,6 +504,7 @@ struct RemoteServerDetailView: View {
                     }
                     // A log is read from its end: show the newest lines.
                     .onChange(of: viewModel.logOutput) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+                    .overlay { if viewModel.isReadingLog { textSkeleton } }
                 }
             }
         } else {
@@ -530,6 +538,8 @@ struct RemoteServerDetailView: View {
                     statsGrid
                 } else if viewModel.isRunning(RemoteServerDetailViewModel.statsKey) {
                     statsGrid.redacted(reason: .placeholder)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Loading")
                 } else {
                     ServerEmptyState(
                         title: "No Stats Yet",
@@ -547,6 +557,10 @@ struct RemoteServerDetailView: View {
     private var statsLoaded: Bool {
         viewModel.diskUsage != nil || viewModel.memoryUsage != nil || viewModel.uptime != nil || viewModel.cpuUsage != nil
     }
+
+    /// In place of a reading: a dash when the server didn't give it, and
+    /// while the first one runs, text as long as the reading will be.
+    private func missing(_ sample: String) -> String { statsLoaded ? "—" : sample }
 
     private var statsGrid: some View {
         VStack(spacing: 12) {
@@ -597,7 +611,7 @@ struct RemoteServerDetailView: View {
     private var diskStatCard: some View {
         statCard(title: "Disk (/)", systemImage: "internaldrive", trailingText: viewModel.diskUsage?.usePercent) {
             StatBar(percent: diskPercent, color: statBarColor(diskPercent))
-            Text(viewModel.diskUsage.map { "\($0.used) used of \($0.size)" } ?? "—")
+            Text(viewModel.diskUsage.map { "\($0.used) used of \($0.size)" } ?? missing("00G used of 000G"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -606,7 +620,7 @@ struct RemoteServerDetailView: View {
     private var memoryStatCard: some View {
         statCard(title: "Memory", systemImage: "memorychip", trailingText: viewModel.memoryUsage.map { _ in "\(Int(memoryPercent.rounded()))%" }) {
             StatBar(percent: memoryPercent, color: statBarColor(memoryPercent))
-            Text(viewModel.memoryUsage.map { "\($0.usedMB) MB used of \($0.totalMB) MB" } ?? "—")
+            Text(viewModel.memoryUsage.map { "\($0.usedMB) MB used of \($0.totalMB) MB" } ?? missing("0000 MB used of 0000 MB"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let mem = viewModel.memoryUsage, let swapTotal = mem.swapTotalMB, swapTotal > 0 {
@@ -629,14 +643,15 @@ struct RemoteServerDetailView: View {
                     .font(.title3.monospacedDigit())
                 Text("1, 5 and 15 minutes").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("—").font(.title3.monospacedDigit()).foregroundStyle(.secondary)
+                Text(missing("0.00  ·  0.00  ·  0.00")).font(.title3.monospacedDigit()).foregroundStyle(.secondary)
+                if !statsLoaded { Text("1, 5 and 15 minutes").font(.caption) }
             }
         }
     }
 
     private var uptimeStatCard: some View {
         statCard(title: "Uptime", systemImage: "clock", trailingText: nil) {
-            Text(viewModel.uptime?.raw ?? "—")
+            Text(viewModel.uptime?.raw ?? missing("00:00:00 up 00 days, 00:00, 0 users, load average: 0.00, 0.00, 0.00"))
                 .font(.title3.monospacedDigit())
                 .lineLimit(2)
         }
@@ -739,40 +754,10 @@ struct RemoteServerDetailView: View {
         }
     }
 
-    // MARK: - Skeletons
-
-    /// Shown while `load(serverId:)`'s synchronous DB read is in flight.
-    private var detailSkeleton: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: 1) // keeps the toolbar picker's space stable
-            List {
-                Section("Loading") {
-                    ForEach(0..<3, id: \.self) { _ in
-                        HStack {
-                            Text("service-name").font(.body.monospaced())
-                            Spacer()
-                            Text("active").font(.caption)
-                        }
-                    }
-                }
-            }
-            .listStyle(.inset)
-        }
-        .redacted(reason: .placeholder)
-    }
-
-    /// Placeholder lines while a config file is fetched over SFTP.
-    private var configSkeleton: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(0..<12, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(.quaternary)
-                    .frame(width: index.isMultiple(of: 3) ? 160 : 320, height: 10)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(12)
-        .redacted(reason: .placeholder)
+    /// The lines of a config file or a log on their way, where the text
+    /// starts: neither has line numbers.
+    private var textSkeleton: some View {
+        SkeletonCode(lines: 30, gutter: 0).padding(.leading, -14).clipped()
     }
 }
 

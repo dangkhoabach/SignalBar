@@ -8,9 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		B1AD455BBC2F4AEF4CF1A827 /* ToolsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */; };
+		95CEDE3945B7E6964503778C /* RemoteServerDetailViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AFD8EF031C21BD935858CAE /* RemoteServerDetailViewModelTests.swift */; };
 		16711E779E18A8C9F3EF27BF /* DomainSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */; };
 		4F7DBBD52E5DBA59B713AEC0 /* ToolsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */; };
 		471DAA02A6EF5BA26C680E64 /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A385EADB133AF12C783AE2 /* ToolsView.swift */; };
+		EE19702F6913F751D96301D5 /* Skeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFC1CA8F749CE55F389273A5 /* Skeleton.swift */; };
 		1536E5C71076BB917C73AB29 /* RoutePathCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */; };
 		C5BBD1C8FCC9DADF1058C2D7 /* DownBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */; };
 		36D633E24CB099AB511BC812 /* DomainSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */; };
@@ -102,9 +104,11 @@
 
 /* Begin PBXFileReference section */
 		736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsViewModelTests.swift; sourceTree = "<group>"; };
+		6AFD8EF031C21BD935858CAE /* RemoteServerDetailViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServerDetailViewModelTests.swift; sourceTree = "<group>"; };
 		E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainSummaryTests.swift; sourceTree = "<group>"; };
 		61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsViewModel.swift; sourceTree = "<group>"; };
 		E6A385EADB133AF12C783AE2 /* ToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsView.swift; sourceTree = "<group>"; };
+		DFC1CA8F749CE55F389273A5 /* Skeleton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Skeleton.swift; sourceTree = "<group>"; };
 		46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutePathCard.swift; sourceTree = "<group>"; };
 		F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownBanner.swift; sourceTree = "<group>"; };
 		30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainSummary.swift; sourceTree = "<group>"; };
@@ -239,6 +243,7 @@
 			children = (
 				61A661EA0FEEE4AD179E843A /* ToolsViewModel.swift */,
 				E6A385EADB133AF12C783AE2 /* ToolsView.swift */,
+				DFC1CA8F749CE55F389273A5 /* Skeleton.swift */,
 				46D0ABD481530906FD7ACD3B /* RoutePathCard.swift */,
 				F5EB05B6403A05AC8CFD84E5 /* DownBanner.swift */,
 				30A22EF7F4C8F415BEB3799A /* DomainSummary.swift */,
@@ -319,6 +324,7 @@
 			isa = PBXGroup;
 			children = (
 				736EC9F2CE3132F3BC0A9F0B /* ToolsViewModelTests.swift */,
+				6AFD8EF031C21BD935858CAE /* RemoteServerDetailViewModelTests.swift */,
 				E92BCC11FAE5CD346F7D5945 /* DomainSummaryTests.swift */,
 				201DD40C9745B55C5D3ED516 /* ConnectionViewModelTests.swift */,
 				0502227A62637C656D09F6B8 /* FirewallViewModelTests.swift */,
@@ -473,6 +479,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B1AD455BBC2F4AEF4CF1A827 /* ToolsViewModelTests.swift in Sources */,
+				95CEDE3945B7E6964503778C /* RemoteServerDetailViewModelTests.swift in Sources */,
 				16711E779E18A8C9F3EF27BF /* DomainSummaryTests.swift in Sources */,
 				DB8AB93D3D3E022B8D704938 /* ConnectionViewModelTests.swift in Sources */,
 				6AA5E94CEEF8A1B25CBD7149 /* FirewallViewModelTests.swift in Sources */,
@@ -495,6 +502,7 @@
 			files = (
 				4F7DBBD52E5DBA59B713AEC0 /* ToolsViewModel.swift in Sources */,
 				471DAA02A6EF5BA26C680E64 /* ToolsView.swift in Sources */,
+				EE19702F6913F751D96301D5 /* Skeleton.swift in Sources */,
 				1536E5C71076BB917C73AB29 /* RoutePathCard.swift in Sources */,
 				C5BBD1C8FCC9DADF1058C2D7 /* DownBanner.swift in Sources */,
 				36D633E24CB099AB511BC812 /* DomainSummary.swift in Sources */,

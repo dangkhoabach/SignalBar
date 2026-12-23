@@ -12,16 +12,29 @@ struct ConnectionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     RoutePathCard()
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 16) {
-                            VStack(spacing: 16) { InternetCard(); DNSCard(); VPNProxyCard() }
-                            VStack(spacing: 16) { ThisMacCard(); if model.wifi != nil { WiFiCard() } }
+                    if model.status.refreshedAt == nil {
+                        // Not the cards themselves: empty, they would say
+                        // there is no network and no VPN.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(spacing: 16) { internetSkeleton; dnsSkeleton }
+                                macSkeleton
+                            }
+                            .frame(minWidth: 720)
+                            VStack(spacing: 16) { internetSkeleton; macSkeleton; dnsSkeleton }
                         }
-                        .frame(minWidth: 720)
-                        VStack(spacing: 16) {
-                            InternetCard(); ThisMacCard()
-                            if model.wifi != nil { WiFiCard() }
-                            DNSCard(); VPNProxyCard()
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(spacing: 16) { InternetCard(); DNSCard(); VPNProxyCard() }
+                                VStack(spacing: 16) { ThisMacCard(); if model.wifi != nil { WiFiCard() } }
+                            }
+                            .frame(minWidth: 720)
+                            VStack(spacing: 16) {
+                                InternetCard(); ThisMacCard()
+                                if model.wifi != nil { WiFiCard() }
+                                DNSCard(); VPNProxyCard()
+                            }
                         }
                     }
                     QualityCard()
@@ -47,6 +60,44 @@ struct ConnectionView: View {
         }
         .onAppear { model.startLive() }
         .onDisappear { model.stopLive() }
+    }
+
+    private var internetSkeleton: some View {
+        ConnectionCard(title: "Internet") { skeletonRows(("Public IPv4", 14), ("Public IPv6", 24), ("Provider", 24), ("Country", 9), ("NAT", 40)) }
+    }
+
+    private var macSkeleton: some View {
+        ConnectionCard(title: "This Mac") {
+            skeletonRows(("Interface", 11), ("IPv4", 15), ("Subnet mask", 13), ("Router", 11), ("IPv6", model.status.path?.hasIPv6 == true ? 46 : 11), ("MAC address", 18), ("MTU", 4))
+        }
+    }
+
+    private var dnsSkeleton: some View {
+        ConnectionCard(title: "DNS") { skeletonRows(("Servers", 14), ("Set by", 17)) }
+    }
+
+    /// Each row's label and about how long its value is, so the page picks
+    /// one or two columns as it will with the values.
+    private func skeletonRows(_ rows: (label: LocalizedStringKey, length: Int)...) -> some View {
+        // The labels are already right, so only the values fade: they lie
+        // over rows that hold the labels, the lines and the space.
+        let values = VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ConnectionRow(label: row.label, valueOnly: true) { placeholder(row.length) }
+            }
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ConnectionRow(label: row.label) { placeholder(row.length).hidden() }
+            }
+        }
+        .overlay { values.skeleton() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+    }
+
+    private func placeholder(_ length: Int) -> some View {
+        Text(verbatim: String(repeating: "0", count: length)).redacted(reason: .placeholder)
     }
 }
 
@@ -89,11 +140,14 @@ struct ConnectionCard<Content: View>: View {
 struct ConnectionRow<Value: View>: View {
     let label: LocalizedStringKey
     var copyText: String?
+    /// Keeps the place of the label and the line, and draws neither.
+    var valueOnly = false
     @ViewBuilder var value: Value
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label).font(.callout).foregroundStyle(Theme.muted).frame(width: 112, alignment: .leading)
+                .opacity(valueOnly ? 0 : 1)
             value.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             if let copyText {
                 Button { ConnectionViewModel.copy(copyText) } label: { Image(systemName: "doc.on.doc") }
@@ -105,7 +159,7 @@ struct ConnectionRow<Value: View>: View {
         }
         .padding(.vertical, 9)
         // The last row's line falls on the card's own edge.
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(valueOnly ? .clear : Theme.line).frame(height: 1) }
     }
 }
 
@@ -471,10 +525,11 @@ private struct QualityCard: View {
 
     var body: some View {
         ConnectionCard(title: "Latency to the Internet", note: "last hour", isRows: false) {
-            HStack(alignment: .top, spacing: 12) {
-                stats("Internet", subtitle: "1.1.1.1", model.internetStats, color: ConnectionChartColor.first)
-                stats("Router", subtitle: model.status.local.primary?.router, model.gatewayStats, color: ConnectionChartColor.second)
-                stats("Provider", subtitle: model.status.providerHop?.description, model.providerStats, color: ConnectionChartColor.third)
+            // Before the first ping there is no loss to report, not 0%.
+            if model.latency.isEmpty {
+                figures.redacted(reason: .placeholder).skeleton()
+            } else {
+                figures
             }
             if model.latency.count >= 2 {
                 latencyChart
@@ -490,6 +545,14 @@ private struct QualityCard: View {
         }
     }
 
+    private var figures: some View {
+        HStack(alignment: .top, spacing: 12) {
+            stats("Internet", subtitle: "1.1.1.1", model.internetStats, color: ConnectionChartColor.first)
+            stats("Router", subtitle: model.status.local.primary?.router, model.gatewayStats, color: ConnectionChartColor.second)
+            stats("Provider", subtitle: model.status.providerHop?.description, model.providerStats, color: ConnectionChartColor.third)
+        }
+    }
+
     private func stats(_ title: LocalizedStringKey, subtitle: String?, _ stats: ConnectionViewModel.LatencyStats, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
@@ -497,7 +560,7 @@ private struct QualityCard: View {
                 Text(title).font(.subheadline.weight(.semibold))
                 if let subtitle { Text(verbatim: subtitle).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
             }
-            Text(verbatim: formatMilliseconds(stats.average)).font(.title3.weight(.semibold).monospacedDigit())
+            Text(verbatim: stats.count == 0 ? "00 ms" : formatMilliseconds(stats.average)).font(.title3.weight(.semibold).monospacedDigit())
             Text("Jitter \(formatMilliseconds(stats.jitter)) · Loss \(stats.lossPercent, format: .number.precision(.fractionLength(0)))%")
                 .font(.caption)
                 .foregroundStyle(stats.lossPercent >= 5 ? Theme.warning : .secondary)

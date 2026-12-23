@@ -12,6 +12,8 @@ final class RemoteServerDetailViewModel {
     private let executor: RemoteCommandExecutor?
 
     var server: RemoteServer?
+    /// It was deleted: there is nothing to wait for.
+    private(set) var isMissing = false
     var allowlistedServices: [RemoteAllowlistEntry] = []
     /// Service name -> last-known `systemctl is-active` output.
     var serviceStatuses: [String: String] = [:]
@@ -42,7 +44,8 @@ final class RemoteServerDetailViewModel {
     var newLogPath = ""
     var selectedLogPath: String?
     var logLineCount = 100
-    var logOutput = ""
+    /// `nil` until the chosen file's first answer.
+    private(set) var logOutput: String?
 
     // MARK: - Stats
 
@@ -61,14 +64,15 @@ final class RemoteServerDetailViewModel {
     /// confirmationDialog is answered either way.
     var pendingAction: RemoteAction?
 
-    init(repo: RemoteServerRepository?) {
+    init(repo: RemoteServerRepository?, executor: RemoteCommandExecutor? = nil) {
         self.repo = repo
-        self.executor = repo.map { RemoteCommandExecutor(repo: $0) }
+        self.executor = executor ?? repo.map { RemoteCommandExecutor(repo: $0) }
     }
 
     func load(serverId: Int64) {
         guard let repo else { return }
         server = try? repo.get(id: serverId)
+        isMissing = server == nil
         let allowlist = (try? repo.allowlist(serverId: serverId)) ?? []
         allowlistedServices = allowlist.filter { $0.kind == .service }
         allowlistedConfigPaths = allowlist.filter { $0.kind == .nginxConfigPath }
@@ -317,7 +321,7 @@ final class RemoteServerDetailViewModel {
         try? repo.removeAllowlistEntry(id: entry.id!)
         if selectedLogPath == entry.value {
             selectedLogPath = nil
-            logOutput = ""
+            logOutput = nil
         }
         load(serverId: serverId)
     }
@@ -326,8 +330,14 @@ final class RemoteServerDetailViewModel {
 
     func selectLogPath(_ path: String) {
         selectedLogPath = path
-        logOutput = ""
+        logOutput = nil
         refreshLog()
+    }
+
+    /// The first read of the chosen file; reading it again keeps its lines.
+    var isReadingLog: Bool {
+        guard logOutput == nil, let path = selectedLogPath else { return false }
+        return isRunning(RemoteAction.tailLog(path: path, lines: logLineCount).logName)
     }
 
     func refreshLog() {

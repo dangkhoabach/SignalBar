@@ -326,6 +326,9 @@ struct NetworkSourceDetailView: View {
             }
             Section {
                 Toggle("Show interfaces that are down", isOn: $showsDownInterfaces).tint(Theme.accentFill)
+                if interfaces.isEmpty, viewModel.pollingSourceIDs.contains(sourceID) {
+                    SkeletonRows(count: 4, icon: 8, fills: false)
+                }
                 // Only interfaces reported down are hidden; a device that
                 // doesn't report status at all still lists its interfaces.
                 ForEach(interfaces.filter { showsDownInterfaces || $0.operStatus != 2 }) { interface in
