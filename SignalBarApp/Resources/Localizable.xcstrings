@@ -10644,6 +10644,56 @@
           }
         }
       }
+    },
+    "Wake-on-LAN" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wake-on-LAN"
+          }
+        }
+      }
+    },
+    "Shows whether a host answers, how long it takes, and how many replies are lost." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho biết máy có trả lời không, mất bao lâu và bao nhiêu gói bị mất."
+          }
+        }
+      }
+    },
+    "Looks up the records of a name, or the name of an IP address, at the DNS server you pick." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tra các bản ghi của một tên miền, hoặc tên của một địa chỉ IP, từ máy chủ DNS bạn chọn."
+          }
+        }
+      }
+    },
+    "Shows who registered a domain or runs an IP range, and when the domain expires." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho biết ai đăng ký tên miền hoặc quản lý dải IP, và ngày tên miền hết hạn."
+          }
+        }
+      }
+    },
+    "Opens an address once and shows its status, the time of each step, redirects, certificates and headers." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở địa chỉ một lần rồi cho biết trạng thái, thời gian từng bước, chuyển hướng, chứng chỉ và header."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

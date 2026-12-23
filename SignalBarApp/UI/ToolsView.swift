@@ -7,35 +7,38 @@ import SwiftUI
 struct ToolsView: View {
     @Bindable private var model = ToolsViewModel.shared
     @State private var copied = false
+    @State private var width: CGFloat = 1000
+
+    /// Below this the segmented control would go into the toolbar's » menu,
+    /// so the tools become a pop-up menu that always shows the current one.
+    private static let segmentsWidth: CGFloat = 860
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Tool", selection: $model.tool) {
-                    ForEach(NetworkTool.allCases) { tool in Text(verbatim: AppLocale.string(tool.title)).tag(tool) }
+            Group {
+                switch model.tool {
+                case .ping: PingToolView()
+                case .traceroute: TraceToolView()
+                case .dns: DNSToolView()
+                case .ports: PortsToolView()
+                case .whois: WhoisToolView()
+                case .http: HTTPToolView()
+                case .wake: WakeToolView()
                 }
-                .pickerStyle(.segmented)
-                .tint(Theme.accentFill)
-                .labelsHidden()
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                Divider()
-                Group {
-                    switch model.tool {
-                    case .ping: PingToolView()
-                    case .traceroute: TraceToolView()
-                    case .dns: DNSToolView()
-                    case .ports: PortsToolView()
-                    case .whois: WhoisToolView()
-                    case .http: HTTPToolView()
-                    case .wake: WakeToolView()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .background(Theme.window)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .pageTitle("Tools")
             .toolbar {
-                ToolbarItem {
+                ToolbarItem(placement: .principal) {
+                    if width < Self.segmentsWidth {
+                        toolPicker.pickerStyle(.menu)
+                    } else {
+                        toolPicker.pickerStyle(.segmented)
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         guard let text = model.resultText() else { return }
                         ConnectionViewModel.copy(text)
@@ -53,6 +56,14 @@ struct ToolsView: View {
             }
         }
     }
+
+    private var toolPicker: some View {
+        Picker("Tool", selection: $model.tool) {
+            ForEach(NetworkTool.allCases) { tool in Text(verbatim: AppLocale.string(tool.title)).tag(tool) }
+        }
+        .labelsHidden()
+        .fixedSize()
+    }
 }
 
 // MARK: - Shared pieces
@@ -68,6 +79,7 @@ private struct ToolInputRow<Options: View>: View {
     let run: () -> Void
     var stop: (() -> Void)?
     @ViewBuilder var options: Options
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -84,13 +96,16 @@ private struct ToolInputRow<Options: View>: View {
                 HStack(spacing: 10) { options }
             }
         }
+        .controlSize(.large)
         .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
     }
 
     private var field: some View {
         TextField(placeholder, text: $text)
-            .textFieldStyle(.roundedBorder)
+            .focused($isFocused)
+            .toolField(isFocused: isFocused)
             .onSubmit { if !isRunning { run() } }
             .frame(minWidth: 220, idealWidth: 220, maxWidth: .infinity)
     }
@@ -98,14 +113,41 @@ private struct ToolInputRow<Options: View>: View {
     @ViewBuilder
     private var button: some View {
         if isRunning, let stop {
-            Button(stopTitle, action: stop).keyboardShortcut(.cancelAction)
+            Button(stopTitle, action: stop).glassButton().keyboardShortcut(.cancelAction)
         } else {
             Button(runTitle, action: run)
+                .mainButton()
                 .keyboardShortcut(.defaultAction)
-                .tint(Theme.accentFill)
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || isRunning)
         }
         if isRunning { ProgressView().controlSize(.small) }
+    }
+}
+
+private extension View {
+    /// A text field as tall and as round as the buttons beside it.
+    func toolField(isFocused: Bool) -> some View {
+        textFieldStyle(.plain)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background(Theme.card, in: Capsule())
+            .overlay { Capsule().strokeBorder(isFocused ? Theme.accent : Theme.line, lineWidth: isFocused ? 2 : 1) }
+    }
+}
+
+/// What a tool does, until it has something to show.
+private struct ToolHint: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let text: LocalizedStringKey
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            Text(text).frame(maxWidth: 480)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -130,7 +172,7 @@ private struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Theme.muted)
             Text(verbatim: value).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(tint)
         }
         .lineLimit(1)
@@ -154,6 +196,7 @@ private struct FamilyPicker: View {
         }
         .labelsHidden()
         .fixedSize()
+        .glassButton()
         .help("Which address to use when the name has both")
     }
 }
@@ -175,26 +218,29 @@ private struct PingToolView: View {
                 }
                 .labelsHidden()
                 .fixedSize()
+                .glassButton()
             }
             ToolError(message: model.pingError)
             if let target = model.pingTarget {
                 let stats = model.pingStats
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 24) {
-                        counts(stats, target: target)
-                        times(stats)
+                VStack(alignment: .leading, spacing: 14) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 24) {
+                            counts(stats, target: target)
+                            times(stats)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 24) { counts(stats, target: target) }
+                            HStack(spacing: 24) { times(stats) }
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 24) { counts(stats, target: target) }
-                        HStack(spacing: 24) { times(stats) }
-                    }
+                    if model.pingReplies.contains(where: { $0.milliseconds != nil }) { chart }
                 }
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .cardSurface()
                 .padding(.horizontal, 20)
-                .padding(.bottom, 10)
-                if model.pingReplies.contains(where: { $0.milliseconds != nil }) {
-                    chart.padding(.horizontal, 20).padding(.bottom, 10)
-                }
+                .padding(.bottom, 16)
                 Divider()
                 Table(Array(model.pingReplies.reversed())) {
                     TableColumn("#") { Text(verbatim: "\($0.sequence)").monospacedDigit() }.width(50)
@@ -211,6 +257,9 @@ private struct PingToolView: View {
                     .width(min: 90, ideal: 160)
                     TableColumn("TTL") { Text(verbatim: $0.ttl.map(String.init) ?? "—").monospacedDigit() }.width(50)
                 }
+            } else if !model.isPinging {
+                ToolHint(title: "Ping", systemImage: "dot.radiowaves.left.and.right",
+                         text: "Shows whether a host answers, how long it takes, and how many replies are lost.")
             }
         }
     }
@@ -245,7 +294,7 @@ private struct PingToolView: View {
         .chartYAxis {
             AxisMarks { value in
                 AxisGridLine().foregroundStyle(.quaternary)
-                AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: "\(Int(v)) ms") } }
+                AxisValueLabel { if let v = value.as(Double.self) { Text(verbatim: v == 0 ? "0 ms" : ms(v)) } }
             }
         }
         .frame(height: 120)
@@ -294,8 +343,9 @@ private struct TraceToolView: View {
                     TableColumn("Worst") { Text(verbatim: ms($0.worst)).monospacedDigit() }.width(56)
                     TableColumn("Std. dev.") { Text(verbatim: ms($0.standardDeviation)).monospacedDigit() }.width(60)
                 }
-            } else {
-                hint
+            } else if !model.isTracing {
+                ToolHint(title: "Traceroute", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
+                         text: "Each round sends one probe per hop at once, so a trace takes a few seconds. Loss at a middle hop that doesn't carry on to the hops after it is the router limiting its replies, not lost traffic.")
             }
         }
     }
@@ -323,87 +373,113 @@ private struct TraceToolView: View {
             .padding(.vertical, 1)
         }
     }
-
-    private var hint: some View {
-        Text("Each round sends one probe per hop at once, so a trace takes a few seconds. Loss at a middle hop that doesn't carry on to the hops after it is the router limiting its replies, not lost traffic.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 // MARK: - DNS
 
 private struct DNSToolView: View {
     @Bindable private var model = ToolsViewModel.shared
+    @FocusState private var isServerFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             ToolInputRow(placeholder: "Name or IP address", text: $model.dnsName, isRunning: model.isLookingUp,
                          runTitle: "Look Up", run: model.lookUp) {
-                Picker("Type", selection: $model.dnsType) {
-                    ForEach(DNSQueryType.allCases) { Text(verbatim: $0.rawValue).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                if !model.dnsCompare {
-                    Picker("Server", selection: $model.dnsServer) {
-                        Text(verbatim: "\(ToolsViewModel.label(.system)) (\(model.systemDNSServer ?? "—"))").tag(DNSServerChoice.system)
-                        ForEach([DNSServerChoice.cloudflare, .google, .quad9], id: \.self) { choice in
-                            Text(verbatim: "\(ToolsViewModel.label(choice)) (\(choice.fixedAddress ?? ""))").tag(choice)
-                        }
-                        Text("Other…").tag(DNSServerChoice.custom)
-                    }
-                    .labelsHidden()
-                    .frame(maxWidth: 230)
-                    if model.dnsServer == .custom {
-                        TextField("Server IP", text: $model.dnsCustomServer).textFieldStyle(.roundedBorder).frame(width: 130)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { source; compare }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) { source }
+                        compare
                     }
                 }
-                Toggle("Compare servers", isOn: $model.dnsCompare).tint(Theme.accentFill)
-                    .help("Ask this Mac's DNS server, Cloudflare, Google and Quad9 at once")
+                // Before the field, which takes whatever is left.
+                .layoutPriority(1)
             }
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(model.dnsRuns) { run in runView(run) }
+            if model.dnsRuns.isEmpty {
+                ToolHint(title: "DNS", systemImage: "book.closed",
+                         text: "Looks up the records of a name, or the name of an IP address, at the DNS server you pick.")
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(model.dnsRuns) { run in runView(run) }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 20)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
             }
         }
     }
 
+    /// What to ask for, and where.
     @ViewBuilder
+    private var source: some View {
+        Picker("Type", selection: $model.dnsType) {
+            ForEach(DNSQueryType.allCases) { Text(verbatim: $0.rawValue).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .glassButton()
+        if !model.dnsCompare {
+            Picker("Server", selection: $model.dnsServer) {
+                Text(verbatim: "\(ToolsViewModel.label(.system)) (\(model.systemDNSServer ?? "—"))").tag(DNSServerChoice.system)
+                ForEach([DNSServerChoice.cloudflare, .google, .quad9], id: \.self) { choice in
+                    Text(verbatim: "\(ToolsViewModel.label(choice)) (\(choice.fixedAddress ?? ""))").tag(choice)
+                }
+                Text("Other…").tag(DNSServerChoice.custom)
+            }
+            .labelsHidden()
+            .glassButton()
+            // As wide as its text, up to this.
+            .frame(maxWidth: 230)
+            .fixedSize()
+            if model.dnsServer == .custom {
+                TextField("Server IP", text: $model.dnsCustomServer)
+                    .focused($isServerFocused)
+                    .toolField(isFocused: isServerFocused)
+                    .frame(width: 150)
+            }
+        }
+    }
+
+    private var compare: some View {
+        Toggle("Compare servers", isOn: $model.dnsCompare).tint(Theme.accentFill)
+            .help("Ask this Mac's DNS server, Cloudflare, Google and Quad9 at once")
+    }
+
     private func runView(_ run: ToolsViewModel.DNSRun) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(verbatim: "\(run.label) · \(run.server)").font(.headline)
-                if let result = run.result {
-                    Text(verbatim: result.rcodeName).font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
-                        .background((result.rcode == 0 ? Theme.good : Theme.warning).opacity(0.15), in: Capsule())
-                        .foregroundStyle(result.rcode == 0 ? Theme.good : Theme.warning)
-                    Text(verbatim: ms(result.milliseconds)).foregroundStyle(.secondary)
-                    if result.authoritative { Text("authoritative").foregroundStyle(.secondary) }
-                    if result.usedTCP { Text(verbatim: "TCP").foregroundStyle(.secondary) }
-                } else if run.error == nil {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                if let error = run.error {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
+                } else if let result = run.result {
+                    if result.answers.isEmpty {
+                        Text(result.rcode == 3 ? "The name doesn't exist." : "No records of this type.").foregroundStyle(Theme.muted)
+                    }
+                    recordGrid(result.answers)
+                    if !result.authority.isEmpty {
+                        Text("Authority").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted).padding(.top, 4)
+                        recordGrid(result.authority).foregroundStyle(Theme.muted)
+                    }
+                } else {
                     ProgressView().controlSize(.small)
                 }
             }
-            if let error = run.error {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
-            } else if let result = run.result {
-                if result.answers.isEmpty {
-                    Text(result.rcode == 3 ? "The name doesn't exist." : "No records of this type.").foregroundStyle(.secondary)
-                }
-                recordGrid(result.answers)
-                if !result.authority.isEmpty {
-                    Text("Authority").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
-                    recordGrid(result.authority).foregroundStyle(.secondary)
+            .padding(8)
+        } label: {
+            HStack(spacing: 8) {
+                Text(verbatim: "\(run.label) · \(run.server)")
+                if let result = run.result {
+                    StatusPill(verbatim: result.rcodeName, tone: result.rcode == 0 ? .good : .warning)
+                    Group {
+                        Text(verbatim: ms(result.milliseconds))
+                        if result.authoritative { Text("authoritative") }
+                        if result.usedTCP { Text(verbatim: "TCP") }
+                    }
+                    .font(.callout)
+                    .foregroundStyle(Theme.muted)
                 }
             }
+            .padding(.leading, 6)
         }
     }
 
@@ -425,18 +501,23 @@ private struct DNSToolView: View {
 
 private struct PortsToolView: View {
     @Bindable private var model = ToolsViewModel.shared
+    @FocusState private var isPortsFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             ToolInputRow(placeholder: "Host name or IP address", text: $model.portHost, isRunning: model.isCheckingPorts,
                          runTitle: "Check", run: model.checkPorts, stop: model.stopPorts) {
-                TextField("Ports", text: $model.portsText).textFieldStyle(.roundedBorder).frame(minWidth: 160)
+                TextField("Ports", text: $model.portsText)
+                    .focused($isPortsFocused)
+                    .toolField(isFocused: isPortsFocused)
+                    .frame(minWidth: 160)
                 Menu("Presets") {
                     Button("Common ports") { model.portsText = NetworkMonitor.commonPorts.map(String.init).joined(separator: ", ") }
                     Button("Well-known services") { model.portsText = NetworkMonitor.extendedPorts.map(String.init).joined(separator: ", ") }
                     Button { model.portsText = "1-1024" } label: { Text(verbatim: "1–1024") }
                 }
                 .fixedSize()
+                .glassButton()
             }
             ToolError(message: model.portError)
             if let target = model.portTarget {
@@ -464,11 +545,9 @@ private struct PortsToolView: View {
                     .width(min: 80, ideal: 110)
                     TableColumn("Time") { Text(verbatim: ms($0.milliseconds)).monospacedDigit() }.width(80)
                 }
-            } else {
-                Text("A plain TCP connection to each port, nothing more. Only check hosts you are allowed to test.")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+            } else if !model.isCheckingPorts {
+                ToolHint(title: "Ports", systemImage: "network",
+                         text: "A plain TCP connection to each port, nothing more. Only check hosts you are allowed to test.")
             }
         }
     }
@@ -486,13 +565,20 @@ private struct WhoisToolView: View {
                 EmptyView()
             }
             ToolError(message: model.whoisError)
-            Divider()
-            ScrollView {
-                Text(verbatim: model.whoisOutput ?? "")
-                    .font(.system(.callout, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+            if let output = model.whoisOutput {
+                ScrollView {
+                    Text(verbatim: output)
+                        .font(.system(.callout, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .cardSurface()
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
+                }
+            } else if !model.isQueryingWhois {
+                ToolHint(title: "Whois", systemImage: "person.text.rectangle",
+                         text: "Shows who registered a domain or runs an IP range, and when the domain expires.")
             }
         }
     }
@@ -510,19 +596,21 @@ private struct HTTPToolView: View {
                 Toggle("Follow redirects", isOn: $model.followRedirects).tint(Theme.accentFill)
             }
             ToolError(message: model.httpError)
-            Divider()
-            ScrollView {
-                if let result = model.httpResult {
-                    VStack(alignment: .leading, spacing: 18) {
+            if let result = model.httpResult {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
                         summary(result)
                         if result.totalMilliseconds != nil { timing(result) }
                         if !result.redirects.isEmpty { redirects(result) }
                         if !result.certificates.isEmpty { certificates(result) }
                         if !result.headers.isEmpty { headers(result) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 20)
                 }
+            } else if !model.isCheckingHTTP {
+                ToolHint(title: "HTTP", systemImage: "arrow.up.arrow.down",
+                         text: "Opens an address once and shows its status, the time of each step, redirects, certificates and headers.")
             }
         }
     }
@@ -546,6 +634,18 @@ private struct HTTPToolView: View {
                 row("Body", ByteCountFormatter.string(fromByteCount: Int64(result.bodyBytes), countStyle: .file))
             }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+
+    /// A part of the result: its title above, its content on a card.
+    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) { content() }.padding(8)
+        } label: {
+            Text(title).padding(.leading, 6)
+        }
     }
 
     @ViewBuilder
@@ -564,8 +664,7 @@ private struct HTTPToolView: View {
             ("DNS lookup", result.dnsMilliseconds), ("Connect", result.connectMilliseconds), ("TLS handshake", result.tlsMilliseconds),
             ("Waiting for the server", result.firstByteMilliseconds), ("Total", result.totalMilliseconds),
         ]
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Timing").font(.headline)
+        return section("Timing") {
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                     GridRow {
@@ -586,8 +685,7 @@ private struct HTTPToolView: View {
     }
 
     private func redirects(_ result: HTTPCheckResult) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Redirects").font(.headline)
+        section("Redirects") {
             ForEach(result.redirects) { hop in
                 Text(verbatim: "\(hop.status)  \(hop.url) → \(hop.location)").textSelection(.enabled).font(.callout.monospaced())
             }
@@ -595,8 +693,7 @@ private struct HTTPToolView: View {
     }
 
     private func certificates(_ result: HTTPCheckResult) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Certificates").font(.headline)
+        section("Certificates") {
             ForEach(result.certificates) { certificate in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: certificate.subject).fontWeight(.medium)
@@ -616,8 +713,7 @@ private struct HTTPToolView: View {
     }
 
     private func headers(_ result: HTTPCheckResult) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Response headers").font(.headline)
+        section("Response headers") {
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                 ForEach(Array(result.headers.enumerated()), id: \.offset) { _, header in
                     GridRow {
@@ -649,7 +745,7 @@ private struct WakeToolView: View {
     @Bindable private var model = ToolsViewModel.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             ToolInputRow(placeholder: "MAC address", text: $model.wakeMAC, isRunning: false, runTitle: "Wake", run: model.wake) {
                 Menu("Devices") {
                     if model.wakeableDevices.isEmpty {
@@ -662,18 +758,17 @@ private struct WakeToolView: View {
                     }
                 }
                 .fixedSize()
+                .glassButton()
             }
             if let message = model.wakeMessage {
                 Label(message, systemImage: model.wakeFailed ? "exclamationmark.triangle" : "checkmark.circle")
-                    .foregroundStyle(model.wakeFailed ? Theme.warning : .secondary)
+                    .foregroundStyle(model.wakeFailed ? Theme.warning : Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
             }
-            Text("Sends a magic packet to the device's network. It wakes only a device whose network card has Wake-on-LAN turned on, on this Mac's network, or on another one when its router passes broadcasts on.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 560, alignment: .leading)
-                .padding(20)
+            ToolHint(title: "Wake-on-LAN", systemImage: "power",
+                     text: "Sends a magic packet to the device's network. It wakes only a device whose network card has Wake-on-LAN turned on, on this Mac's network, or on another one when its router passes broadcasts on.")
         }
     }
 }
