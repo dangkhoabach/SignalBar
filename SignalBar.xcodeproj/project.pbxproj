@@ -647,7 +647,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.dangkhoabach.dkb-monitor";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dangkhoabach.dkb-monitor.debug";
 				PRODUCT_NAME = "SignalBar";
 				SDKROOT = macosx;
 			};

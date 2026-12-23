@@ -151,7 +151,8 @@ open SignalBar.xcodeproj
 ```
 
 The app target uses automatic signing with no team, so a local build is ad-hoc signed. Run the
-`SignalBarApp` scheme.
+`SignalBarApp` scheme. A Debug build has a bundle id of its own, so it keeps its own database and
+settings beside an installed SignalBar.
 
 Tests:
 
