@@ -162,7 +162,9 @@ final class OverviewViewModel {
     func addTarget(_ input: NewTargetInput) {
         guard let repo else { return }
         do {
-            _ = try repo.add(input)
+            // Checked at once: otherwise it reads "Unchecked" until the
+            // scheduler's next round, which can be a while when that is slow.
+            if let id = try repo.add(input).id { checkNow(id: id) }
         } catch RepositoryError.duplicateURL {
             errorMessage = "A target with this URL already exists."
         } catch {

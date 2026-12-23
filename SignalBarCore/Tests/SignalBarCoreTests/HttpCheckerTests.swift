@@ -1,3 +1,5 @@
+import Foundation
+import Network
 import Testing
 @testable import SignalBarCore
 
@@ -43,5 +45,66 @@ import Testing
     @Test func resolvesURLWithoutCustomPath() {
         let url = HttpChecker.resolvedURL(for: target(url: "https://example.com"))
         #expect(url?.absoluteString == "https://example.com")
+    }
+
+    /// A page the server allows to be kept for an hour is still asked for
+    /// again by every check.
+    @Test func asksTheServerEveryTimeEvenForACacheablePage() async throws {
+        let server = try CountingServer()
+        let target = target(url: "http://127.0.0.1:\(try await server.start())/")
+
+        let first = await HttpChecker.check(target: target)
+        let second = await HttpChecker.check(target: target)
+
+        #expect(first.success && second.success)
+        #expect(server.requests == 2)
+    }
+}
+
+/// Answers every request on a port of its own with a page that may be cached
+/// for an hour, and counts them.
+private final class CountingServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "CountingServer")
+    private var count = 0
+
+    init() throws { listener = try NWListener(using: .tcp, on: .any) }
+    deinit { listener.cancel() }
+
+    var requests: Int { queue.sync { count } }
+
+    func start() async throws -> UInt16 {
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else { return }
+            connection.start(queue: self.queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                self.count += 1
+                let answer = "HTTP/1.1 200 OK\r\nDate: \(Self.httpDate())\r\nCache-Control: max-age=3600\r\n"
+                    + "Content-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+                connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            listener.stateUpdateHandler = { [listener] state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(returning: listener.port?.rawValue ?? 0)
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    private static func httpDate() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return formatter.string(from: Date())
     }
 }

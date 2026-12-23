@@ -40,6 +40,14 @@ import Testing
         #expect(viewModel.selection.isEmpty)
     }
 
+    @Test func aNewDomainIsCheckedAtOnce() throws {
+        let (viewModel, repo) = try makeViewModel()
+
+        viewModel.addTarget(NewTargetInput(name: "A", url: "https://a.com"))
+
+        #expect(viewModel.checkingIds == [try #require(repo.list().first?.id)])
+    }
+
     @Test func toggleEnabledFlipsTargetState() throws {
         let (viewModel, repo) = try makeViewModel()
         let target = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))

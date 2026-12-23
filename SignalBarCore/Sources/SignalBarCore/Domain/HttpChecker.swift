@@ -38,6 +38,10 @@ public enum HttpChecker {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = timeout
+        // Always asked of the server: with the default policy, a page sent
+        // with `Cache-Control: max-age` was answered from this Mac's own
+        // cache, and a site that had gone down still read as Up.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

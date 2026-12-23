@@ -41,8 +41,11 @@ struct DownBanner: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
             // Counted again every minute: nothing else redraws it while the
-            // domain stays down between two checks.
-            TimelineView(.everyMinute) { context in
+            // domain stays down between two checks. Minutes of the outage, not
+            // of the clock, or the banner runs up to a minute behind the menu
+            // bar panel; the half second keeps a full minute from reading as
+            // 59.99 seconds.
+            TimelineView(.periodic(from: (outage?.since ?? .now).addingTimeInterval(0.5), by: 60)) { context in
                 title(now: context.date).font(.system(size: 14, weight: .semibold))
             }
             detail

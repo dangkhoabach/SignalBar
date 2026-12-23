@@ -156,8 +156,8 @@ The app target uses automatic signing with no team, so a local build is ad-hoc s
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 429 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 82 tests
+cd SignalBarCore && swift test   # 430 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 83 tests
 ```
 
 The firewall tests that need a real server are skipped unless the lab container is running: see
