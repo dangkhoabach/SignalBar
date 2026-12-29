@@ -366,22 +366,23 @@ public struct TargetRepository: Sendable {
         }
     }
 
-    public func detail(targetId: Int64, historyLimit: Int = 100) throws -> TargetDetail? {
-        try dbQueue.read { db in try Self.detail(db, targetId: targetId, historyLimit: historyLimit) }
+    /// `day` is the one `TargetDetail.dayHistory` is read for.
+    public func detail(targetId: Int64, day: DateInterval) throws -> TargetDetail? {
+        try dbQueue.read { db in try Self.detail(db, targetId: targetId, day: day) }
     }
 
-    /// Reactive counterpart of `detail(targetId:historyLimit:)` — same
+    /// Reactive counterpart of `detail(targetId:day:)` — same
     /// motivation as `observeOverview()`: without it, `TargetDetailView`
     /// only ever loaded once on `.onAppear` and went stale for as long as
     /// the screen stayed open, even though the scheduler kept writing fresh
     /// check results in the background.
-    public func observeDetail(targetId: Int64, historyLimit: Int = 100) -> AsyncValueObservation<TargetDetail?> {
+    public func observeDetail(targetId: Int64, day: DateInterval) -> AsyncValueObservation<TargetDetail?> {
         ValueObservation
-            .tracking { db in try Self.detail(db, targetId: targetId, historyLimit: historyLimit) }
+            .tracking { db in try Self.detail(db, targetId: targetId, day: day) }
             .values(in: dbQueue)
     }
 
-    private static func detail(_ db: Database, targetId: Int64, historyLimit: Int) throws -> TargetDetail? {
+    private static func detail(_ db: Database, targetId: Int64, day: DateInterval) throws -> TargetDetail? {
         guard let target = try Target.fetchOne(db, key: targetId) else { return nil }
         let ssl = try SslStatus.fetchOne(db, key: targetId)
         let domain = try DomainStatus.fetchOne(db, key: targetId)
@@ -393,16 +394,48 @@ public struct TargetRepository: Sendable {
             db, sql: "SELECT AVG(success) * 100.0 FROM check_results WHERE target_id = ? AND checked_at >= datetime('now', '-7 day')",
             arguments: [targetId]
         )
-        let history = try CheckResult
-            .filter(sql: "target_id = ?", arguments: [targetId])
-            .order(sql: "checked_at DESC")
-            .limit(historyLimit)
-            .fetchAll(db)
-        return TargetDetail(
+        let checks = CheckResult.filter(sql: "target_id = ?", arguments: [targetId]).order(sql: "checked_at DESC")
+        var history = try checks.limit(500).fetchAll(db)
+        let dayAgo = Date(timeIntervalSinceNow: -86_400)
+        if history.count == 500, let oldest = history.last, oldest.checkedAt > dayAgo {
+            history = try checks.filter(sql: "checked_at >= ?", arguments: [dayAgo]).fetchAll(db)
+        }
+        return try TargetDetail(
             target: target, sslStatus: ssl, domainStatus: domain,
             uptime24hPct: uptime24h, uptime7dPct: uptime7d,
-            history: history, incidents: history.buildIncidents()
+            history: history,
+            dayHistory: checks.filter(sql: "checked_at >= ? AND checked_at < ?", arguments: [day.start, day.end]).fetchAll(db),
+            incidents: incidents(db, targetId: targetId, since: Date(timeIntervalSinceNow: -7 * 86_400))
         )
+    }
+
+    /// The incidents that began, ended or were still open since `start`.
+    ///
+    /// Only the checks where the answer changed are read out of SQLite: a
+    /// week of a domain checked every minute is 10,080 rows, and this runs
+    /// again after every check while the page is open.
+    private static func incidents(_ db: Database, targetId: Int64, since start: Date) throws -> [Incident] {
+        var changes = try CheckResult.fetchAll(db, sql: """
+            SELECT * FROM (
+                SELECT *, LAG(success) OVER (ORDER BY checked_at, id) AS previous
+                FROM check_results WHERE target_id = ? AND checked_at >= ?
+            ) WHERE success IS NOT previous
+            ORDER BY checked_at DESC, id DESC
+            """, arguments: [targetId, start])
+
+        // Down already when `start` came: the incident began earlier.
+        if changes.last?.success != true {
+            let lastAnswer = try Date.fetchOne(db, sql: """
+                SELECT checked_at FROM check_results WHERE target_id = ? AND success = 1 AND checked_at < ?
+                ORDER BY checked_at DESC LIMIT 1
+                """, arguments: [targetId, start])
+            let firstFailure = try CheckResult.fetchOne(db, sql: """
+                SELECT * FROM check_results WHERE target_id = ? AND checked_at > ? AND checked_at < ?
+                ORDER BY checked_at LIMIT 1
+                """, arguments: [targetId, lastAnswer ?? .distantPast, start])
+            if let firstFailure { changes.append(firstFailure) }
+        }
+        return changes.buildIncidents()
     }
 
     /// (up count, enabled count) among enabled targets, based on each

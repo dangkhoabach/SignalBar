@@ -10,7 +10,14 @@ final class TargetDetailViewModel {
     private var observationTask: Task<Void, Never>?
 
     var detail: TargetDetail?
-    var selectedDay: Date = Calendar.current.startOfDay(for: Date())
+    /// The day the History table shows, read from the database when chosen.
+    var selectedDay: Date = Calendar.current.startOfDay(for: Date()) {
+        didSet {
+            guard observationTask != nil, let targetId, selectedDay != oldValue else { return }
+            stop()
+            start(targetId: targetId)
+        }
+    }
 
     init(repo: TargetRepository?) {
         self.repo = repo
@@ -26,14 +33,16 @@ final class TargetDetailViewModel {
         stop()
         self.targetId = targetId
 
+        guard let day = Calendar.current.dateInterval(of: .day, for: selectedDay) else { return }
+
         // Synchronous prefetch so the first frame already has data, same
         // reasoning as OverviewViewModel.start().
-        detail = try? repo.detail(targetId: targetId, historyLimit: 500)
+        detail = try? repo.detail(targetId: targetId, day: day)
 
         observationTask = Task { [weak self] in
             guard let self else { return }
             do {
-                for try await snapshot in repo.observeDetail(targetId: targetId, historyLimit: 500) {
+                for try await snapshot in repo.observeDetail(targetId: targetId, day: day) {
                     guard !Task.isCancelled else { break }
                     self.detail = snapshot
                 }
@@ -61,8 +70,6 @@ final class TargetDetailViewModel {
     }
 
     var historyForSelectedDay: [CheckResult] {
-        guard let detail else { return [] }
-        let calendar = Calendar.current
-        return detail.history.filter { calendar.isDate($0.checkedAt, inSameDayAs: selectedDay) }
+        detail?.dayHistory ?? []
     }
 }

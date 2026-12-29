@@ -70,6 +70,40 @@ import Testing
         #expect(viewModel.historyForSelectedDay.count == 1)
     }
 
+    /// A domain checked every minute has 1,440 checks a day: a day before the
+    /// latest 500 has to show its checks too, and so does all of today.
+    @Test func aDayFurtherBackThanTheChartStillHasItsChecks() throws {
+        let (viewModel, repo, app) = try makeViewModel()
+        let target = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
+        let now = Date()
+        let threeDaysAgo = Calendar.current.date(byAdding: .day, value: -3, to: now)!
+        try insertChecks(app, targetId: target.id!, at: (0..<600).map { now.addingTimeInterval(Double($0) * -0.01) })
+        try insertChecks(app, targetId: target.id!, at: [threeDaysAgo])
+
+        viewModel.start(targetId: target.id!)
+        defer { viewModel.stop() }
+
+        viewModel.selectedDay = threeDaysAgo
+        #expect(viewModel.historyForSelectedDay.count == 1)
+    }
+
+    /// Choosing a day must not end the live updates.
+    @Test func aCheckMadeAfterChoosingADayAppears() async throws {
+        let (viewModel, repo, app) = try makeViewModel()
+        let target = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+
+        viewModel.start(targetId: target.id!)
+        defer { viewModel.stop() }
+        viewModel.selectedDay = yesterday
+        try insertChecks(app, targetId: target.id!, at: [yesterday])
+
+        for _ in 0..<200 where viewModel.historyForSelectedDay.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.historyForSelectedDay.count == 1)
+    }
+
     /// The summary beside the chart has to describe the same checks the
     /// chart draws, or the two disagree on screen.
     @Test func latencyPercentilesCoverExactlyTheChartedChecks() throws {

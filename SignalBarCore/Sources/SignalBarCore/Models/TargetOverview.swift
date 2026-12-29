@@ -26,7 +26,11 @@ public struct TargetDetail: Equatable, Sendable {
     public var domainStatus: DomainStatus?
     public var uptime24hPct: Double?
     public var uptime7dPct: Double?
+    /// The latest 500 checks, or the last 24 hours when that is more.
     public var history: [CheckResult]
+    /// Every check of the day asked for.
+    public var dayHistory: [CheckResult]
+    /// Of the last 7 days.
     public var incidents: [Incident]
 
     public init(
@@ -36,6 +40,7 @@ public struct TargetDetail: Equatable, Sendable {
         uptime24hPct: Double?,
         uptime7dPct: Double?,
         history: [CheckResult],
+        dayHistory: [CheckResult],
         incidents: [Incident]
     ) {
         self.target = target
@@ -44,6 +49,7 @@ public struct TargetDetail: Equatable, Sendable {
         self.uptime24hPct = uptime24hPct
         self.uptime7dPct = uptime7dPct
         self.history = history
+        self.dayHistory = dayHistory
         self.incidents = incidents
     }
 }

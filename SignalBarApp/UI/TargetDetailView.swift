@@ -46,7 +46,7 @@ struct TargetDetailView: View {
                 value: detail.uptime7dPct.map { String(format: "%.1f%%", $0) } ?? "n/a"
             )
             tile(
-                "Incidents", systemImage: "exclamationmark.triangle",
+                "Incidents (7d)", systemImage: "exclamationmark.triangle",
                 value: "\(detail.incidents.count)"
             )
             if let sslExpiry = detail.sslStatus?.expiryDate {
@@ -122,7 +122,7 @@ struct TargetDetailView: View {
 
     private func incidentsTimeline(_ detail: TargetDetail) -> some View {
         VStack(alignment: .leading) {
-            Text("Incidents").font(.headline)
+            Text("Incidents (7d)").font(.headline)
             if detail.incidents.isEmpty {
                 Text("No incidents in this window.").foregroundStyle(.secondary)
             } else {

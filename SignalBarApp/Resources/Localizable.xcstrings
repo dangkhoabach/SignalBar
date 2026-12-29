@@ -3370,12 +3370,12 @@
         }
       }
     },
-    "Incidents" : {
+    "Incidents (7d)" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sự cố"
+            "value" : "Sự cố (7 ngày)"
           }
         }
       }
