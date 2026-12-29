@@ -225,6 +225,32 @@ private actor GatedRemoteStatsProvider: RemoteStatsProviding {
         #expect(try repo.overview().allSatisfy { $0.latestCheck?.success == false })
     }
 
+    /// While this Mac is offline no domain is called down, also with the
+    /// streak already at the threshold, and the outage goes on where it was.
+    @Test func aMacWithoutANetworkSendsNoAlert() async throws {
+        let app = try makeDatabase()
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let target = try repo.add(NewTargetInput(name: "Shop", url: "https://shop.example.com"))
+        let notifier = RecordingNotifier(), webhook = RecordingWebhookSender()
+        let scheduler = Scheduler(dbQueue: app.dbQueue, notifier: notifier, reportSender: RecordingReportSender(), webhookSender: webhook)
+        let settings = { var s = AppSettings.defaults; s.notificationsEnabled = true; s.failureAlertThreshold = 2; return s }()
+        try SettingsRepository(dbQueue: app.dbQueue).update(settings)
+        func check(_ failure: CheckFailure?, _ expected: [String]) async {
+            let outcome = HttpCheckOutcome(success: failure == nil, statusCode: nil, responseTimeMs: 0, errorMessage: failure?.message)
+            await scheduler.storeAndNotify(target: target, outcome: outcome, settings: settings)
+            let titles = await notifier.notifications.map(\.title)
+            #expect(titles.count == expected.count && zip(titles, expected).allSatisfy { $0.contains($1) }, "\(titles)")
+        }
+        for _ in 0..<4 { await check(.offline, []) }
+        await check(.timedOut, [])
+        await check(.offline, [])
+        await check(.timedOut, ["is down"])
+        await check(.offline, ["is down"])
+        await check(.timedOut, ["is down"])
+        await check(nil, ["is down", "back up"])
+        #expect(await webhook.alerts.count == 2)
+    }
+
     /// Unmuting tells about a domain that went down in the meantime, once,
     /// and says nothing about one that is up, paused or still muted.
     @Test func unmutingTellsAboutADomainThatIsStillDown() async throws {

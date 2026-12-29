@@ -984,6 +984,16 @@
         }
       }
     },
+    "Domains are checked again as soon as this Mac has a network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các domain được kiểm tra lại ngay khi máy có mạng."
+          }
+        }
+      }
+    },
     "down %@" : {
       "localizations" : {
         "vi" : {
@@ -1472,6 +1482,16 @@
         }
       }
     },
+    "Mac offline" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy mất mạng"
+          }
+        }
+      }
+    },
     "MTU" : {
       "localizations" : {
         "vi" : {
@@ -1588,6 +1608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không có thiết bị nào biết địa chỉ MAC"
+          }
+        }
+      }
+    },
+    "No network" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mất mạng"
           }
         }
       }
@@ -2168,6 +2198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phần còn lại của trang vẫn dùng được."
+          }
+        }
+      }
+    },
+    "This Mac is offline" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy đang mất mạng"
           }
         }
       }

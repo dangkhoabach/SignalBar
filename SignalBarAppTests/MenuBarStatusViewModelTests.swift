@@ -87,4 +87,29 @@ import Testing
         #expect(!model.hasDownTargets)
         #expect(model.summary.monitored == 1)
     }
+
+    /// Nobody knows how the domains are while this Mac is offline: that turns
+    /// nothing red, and doesn't count as up or as not checked yet either.
+    @Test func aMacWithoutANetworkIsNotADomainThatIsDown() throws {
+        let repo = try makeRepo()
+        let id = try repo.add(NewTargetInput(name: "A", url: "https://a.example.com")).id!
+        func check(_ failure: CheckFailure?) throws -> MenuBarStatusViewModel {
+            _ = try repo.storeCheckResult(
+                targetId: id,
+                outcome: HttpCheckOutcome(success: failure == nil, statusCode: nil, responseTimeMs: 10, errorMessage: failure?.message),
+                responseTimeAlertThresholdMs: 0
+            )
+            let model = MenuBarStatusViewModel(targetRepo: repo)
+            model.refresh()
+            return model
+        }
+        let offline = try check(.offline)
+        #expect(offline.isMacOffline && !offline.showsWarning && offline.downTargets.isEmpty)
+        #expect(offline.summary.macOffline == 1 && offline.summary.unchecked == 0 && offline.summary.up == 0)
+
+        let down = try check(.timedOut)
+        #expect(down.showsWarning && !down.isMacOffline)
+        let up = try check(nil)
+        #expect(!up.showsWarning && !up.isMacOffline && up.summary.up == 1)
+    }
 }

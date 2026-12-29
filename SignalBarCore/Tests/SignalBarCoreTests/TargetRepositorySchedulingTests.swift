@@ -48,6 +48,69 @@ import Testing
         #expect(try repo.dueForHTTPCheck().isEmpty)
     }
 
+    private static let offline = HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 10, errorMessage: CheckFailure.offline.message)
+    private static let refused = HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: 10, errorMessage: CheckFailure.cannotConnect.message)
+    private static let answered = HttpCheckOutcome(success: true, statusCode: 200, responseTimeMs: 10, errorMessage: nil)
+
+    /// Without the network nobody knows, so it is asked again once there is one.
+    @Test func dueForHTTPCheckAsksAgainOnceTheMacIsBackOnline() throws {
+        let app = try AppDatabase(inMemory: DatabaseQueue())
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        func add(_ name: String, _ outcome: HttpCheckOutcome, secondsAgo: Int) throws {
+            let id = try repo.add(NewTargetInput(name: name, url: "https://example.com/\(name.count)", checkIntervalSecs: 300)).id!
+            try repo.storeCheckResult(targetId: id, outcome: outcome, responseTimeAlertThresholdMs: 0)
+            try app.dbQueue.write { db in
+                try db.execute(sql: "UPDATE targets SET last_checked_at = datetime('now', ?) WHERE id = ?", arguments: ["-\(secondsAgo) seconds", id])
+            }
+        }
+        try add("Offline", Self.offline, secondsAgo: 60)
+        try add("Offline just now", Self.offline, secondsAgo: 5)
+        try add("Down", Self.refused, secondsAgo: 60)
+        try add("Up", Self.answered, secondsAgo: 60)
+
+        #expect(try repo.dueForHTTPCheck().isEmpty)
+        #expect(try repo.dueForHTTPCheck(isBackOnline: true).map(\.name) == ["Offline"])
+    }
+
+    /// Two failures, the Mac offline for a while, then a third one: the
+    /// streak goes on where it was, and an answer still ends the outage.
+    @Test func aCheckWithoutANetworkLeavesTheStreaksAlone() throws {
+        let repo = try makeRepo()
+        let id = try repo.add(NewTargetInput(name: "A", url: "https://a.example.com")).id!
+        func store(_ outcome: HttpCheckOutcome) throws -> TargetRepository.AlertTransition {
+            try repo.storeCheckResult(targetId: id, outcome: outcome, responseTimeAlertThresholdMs: 0)
+        }
+        #expect(try store(Self.refused).newFailures == 1)
+        #expect(try store(Self.offline).newFailures == 1)
+        #expect(try store(Self.offline).newFailures == 1)
+        #expect(try store(Self.refused).newFailures == 2)
+        #expect(try repo.reportedOutage(id: id, threshold: 2)?.error == CheckFailure.cannotConnect.message)
+        #expect(try store(Self.offline).newFailures == 2)
+        // Unmuting now says nothing: whether it is still down is not known.
+        #expect(try repo.reportedOutage(id: id, threshold: 2) == nil)
+        let back = try store(Self.answered)
+        #expect(back.previousFailures == 2 && back.newFailures == 0)
+    }
+
+    /// The bars of the day and the start of an outage leave those checks out.
+    @Test func theDayLeavesOutChecksWithoutANetwork() throws {
+        let app = try AppDatabase(inMemory: DatabaseQueue())
+        let repo = TargetRepository(dbQueue: app.dbQueue)
+        let id = try repo.add(NewTargetInput(name: "A", url: "https://a.example.com")).id!
+        let now = Date(timeIntervalSince1970: 1_781_035_200)
+        try app.dbQueue.write { db in
+            for (minutes, message) in [(50, nil), (45, CheckFailure.offline.message), (40, CheckFailure.timedOut.message), (35, CheckFailure.timedOut.message)] {
+                var check = CheckResult(targetId: id, checkedAt: now.addingTimeInterval(Double(-minutes * 60)), success: message == nil,
+                                        responseTimeMs: 100, errorMessage: message)
+                try check.insert(db)
+            }
+        }
+        let slots = try #require(try repo.dayTimelines(now: now)[id]).slots
+        #expect(slots.map(\.checks).reduce(0, +) == 3)
+        #expect(slots.map(\.failures).reduce(0, +) == 2)
+        #expect(try repo.outages(targetIds: [id])[id]?.since == now.addingTimeInterval(-40 * 60))
+    }
+
     @Test func dueForSSLAndDomainCheckRespectTheirOwnFlags() throws {
         let repo = try makeRepo()
         _ = try repo.add(NewTargetInput(name: "SSL only", url: "https://a.com", checkSSL: true, checkDomain: false))

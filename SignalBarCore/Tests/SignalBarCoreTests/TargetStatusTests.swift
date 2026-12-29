@@ -39,5 +39,8 @@ import Testing
     @Test func reflectsLatestCheckOutcome() {
         #expect(TargetStatus(overview: overview(latestSuccess: true)) == .up)
         #expect(TargetStatus(overview: overview(latestSuccess: false)) == .down)
+        var offline = overview(latestSuccess: false)
+        offline.latestCheck?.errorMessage = CheckFailure.offline.message
+        #expect(TargetStatus(overview: offline) == .macOffline)
     }
 }

@@ -8,11 +8,13 @@ struct DomainSummary: Equatable {
     var monitored = 0
     /// Failing at their latest check, in the list's order.
     var down: [TargetOverview] = []
+    /// Last checked while this Mac had no network, so nobody knows.
+    var macOffline = 0
     /// Average of the latest response of every domain that is up.
     var averageMs: Double?
     var lastCheckedAt: Date?
     /// Watched, but without a first check yet.
-    var unchecked: Int { monitored - up - down.count }
+    var unchecked: Int { monitored - up - down.count - macOffline }
 
     init(_ overviews: [TargetOverview] = [], now: Date = Date()) {
         var responses: [Int] = []
@@ -25,6 +27,8 @@ struct DomainSummary: Equatable {
                 if let ms = overview.latestCheck?.responseTimeMs { responses.append(ms) }
             } else if status == .down {
                 down.append(overview)
+            } else if status == .macOffline {
+                macOffline += 1
             }
             if let checkedAt = overview.latestCheck?.checkedAt {
                 lastCheckedAt = max(lastCheckedAt ?? checkedAt, checkedAt)

@@ -341,6 +341,8 @@ private struct DomainsHero: View {
                     Group {
                         if summary.monitored == 0 {
                             Text("None watched")
+                        } else if summary.macOffline > 0 {
+                            Text("Mac offline")
                         } else {
                             Text("\(summary.up) of \(summary.monitored) up")
                         }
@@ -416,6 +418,7 @@ private struct DomainsHero: View {
 
     private func checked(_ summary: DomainSummary, now: Date) -> Text {
         guard let last = summary.lastCheckedAt else { return Text("Not checked yet") }
+        if summary.macOffline > 0 { return Text("Domains are checked again as soon as this Mac has a network.") }
         let style = Date.RelativeFormatStyle(presentation: .named, unitsStyle: .abbreviated, locale: locale)
         let ago = min(last, now).formatted(style)
         guard let average = summary.averageMs else { return Text("Checked \(ago)") }

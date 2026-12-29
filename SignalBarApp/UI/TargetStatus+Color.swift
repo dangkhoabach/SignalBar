@@ -8,6 +8,7 @@ extension TargetStatus {
         switch self {
         case .up: Theme.good
         case .down: Theme.bad
+        case .macOffline: Theme.muted
         case .unchecked: .gray
         case .paused: Theme.warning
         case .disabled: .secondary
@@ -21,6 +22,7 @@ extension TargetStatus {
         switch self {
         case .up: "Up"
         case .down: "Down"
+        case .macOffline: "Mac offline"
         case .unchecked: "Unchecked"
         case .paused: "Paused"
         case .disabled: "Disabled"

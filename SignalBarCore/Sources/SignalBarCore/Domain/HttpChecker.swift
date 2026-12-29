@@ -5,6 +5,9 @@ public struct HttpCheckOutcome: Sendable, Equatable {
     public let statusCode: Int?
     public let responseTimeMs: Int
     public let errorMessage: String?
+
+    /// Made while this Mac had no network, so it says nothing about the website.
+    var isMacOffline: Bool { !success && errorMessage == CheckFailure.offline.message }
 }
 
 /// Ports `run_check` from the Rust scheduler: GET the target's URL (optionally
@@ -33,16 +36,25 @@ public enum HttpChecker {
         try? await Task.sleep(nanoseconds: retryDelay)
         await path.waitUntilAvailable(limit: networkWait)
         let second = await performCheck(target: target)
-        guard second.statusCode == nil, !second.success, !path.isAvailable(), needsNetwork(target) else { return second }
-        // Without a network the error can be any of several, a server that was
-        // not found among them. None says anything about the website.
-        return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: second.responseTimeMs, errorMessage: CheckFailure.offline.message)
+        guard second.statusCode == nil, !second.success, let host = resolvedURL(for: target)?.host?.lowercased() else { return second }
+        return HttpCheckOutcome(
+            success: false, statusCode: nil, responseTimeMs: second.responseTimeMs,
+            errorMessage: reason(second.errorMessage, host: host, hasNetwork: path.isAvailable())
+        )
     }
 
-    /// Everything but an address that cannot be asked at all, or one on this Mac.
-    private static func needsNetwork(_ target: Target) -> Bool {
-        guard let host = resolvedURL(for: target)?.host?.lowercased() else { return false }
-        return host != "localhost" && !host.hasSuffix(".localhost") && !host.hasPrefix("127.") && host != "::1"
+    /// Whether a check that got no answer failed because of this Mac.
+    static func reason(_ message: String?, host: String, hasNetwork: Bool) -> String? {
+        let isThisMac = host == "localhost" || host.hasSuffix(".localhost") || host.hasPrefix("127.") || host == "::1"
+        // Without a network the error can be any of several, a server that was
+        // not found among them. None says anything about the website.
+        if !hasNetwork, !isThisMac { return CheckFailure.offline.message }
+        // With one, macOS says the same of an address on the local network it
+        // keeps the app from. That is a real failure, and has to alert.
+        if hasNetwork, message == CheckFailure.offline.message, InternalAddress.isInternal(ip: host) || host.hasSuffix(".local") {
+            return CheckFailure.cannotConnect.message
+        }
+        return message
     }
 
     private static func performCheck(target: Target) async -> HttpCheckOutcome {

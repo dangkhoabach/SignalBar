@@ -57,6 +57,21 @@ import Testing
         #expect(outcome.errorMessage != CheckFailure.offline.message)
     }
 
+    /// macOS calls the Mac offline too when it keeps the app from the local
+    /// network. With a network that is a failure like any other.
+    @Test(arguments: [
+        ("www.example.com", false, CheckFailure.timedOut, CheckFailure.offline),
+        ("192.168.0.10", false, .cannotConnect, .offline),
+        ("localhost", false, .cannotConnect, .cannotConnect),
+        ("192.168.0.10", true, .offline, .cannotConnect),
+        ("nas.local", true, .offline, .cannotConnect),
+        ("www.example.com", true, .offline, .offline),
+        ("www.example.com", true, .timedOut, .timedOut),
+    ])
+    func whoseFaultItIs(host: String, hasNetwork: Bool, given: CheckFailure, expected: CheckFailure) {
+        #expect(HttpChecker.reason(given.message, host: host, hasNetwork: hasNetwork) == expected.message)
+    }
+
     /// As on waking: the first try comes before the network, the second after.
     @Test func theSecondTryWaitsForTheNetwork() async throws {
         let server = try CountingServer()

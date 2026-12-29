@@ -259,7 +259,7 @@ struct TargetDetailView: View {
                         .lineStyle(StrokeStyle(lineWidth: range == .day ? 1.5 : 2))
                 }
                 if range == .day {
-                    ForEach(detail.lastDay.filter { !$0.success }) { check in
+                    ForEach(detail.lastDay.filter { !$0.success && !$0.isMacOffline }) { check in
                         PointMark(x: .value("Time", check.checkedAt), y: .value("ms", 0))
                             .foregroundStyle(Theme.bad)
                     }
@@ -430,7 +430,10 @@ struct TargetDetailView: View {
             } else {
                 Table(viewModel.dayHistory) {
                     TableColumn("Time") { Text(AppLocale.date($0.checkedAt, .omitted, time: .standard)) }
-                    TableColumn("Status") { ($0.success ? Text("Up") : Text("Down")).foregroundStyle($0.success ? Theme.good : Theme.bad) }
+                    TableColumn("Status") { check in
+                        let status: TargetStatus = check.success ? .up : check.isMacOffline ? .macOffline : .down
+                        Text(status.localizedLabel).foregroundStyle(status.color)
+                    }
                     TableColumn("Code") { Text($0.statusCode.map(String.init) ?? "—") }
                     TableColumn("Response") { Text($0.responseTimeMs.map { "\($0) ms" } ?? "—") }
                     TableColumn("Error") { Text(verbatim: $0.errorMessage.map(CheckFailure.describe) ?? "—") }

@@ -35,10 +35,11 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
     /// The pulse while everything is up; a red warning triangle while a
     /// domain is down (or a Network problem, if asked for), so a problem
-    /// shows without opening the panel.
+    /// shows without opening the panel. While this Mac is offline nothing is
+    /// watched, which is neither: a plain icon in the menu bar's own colour.
     private func updateIcon() {
-        let down = withObservationTracking {
-            MenuBarStatusViewModel.shared.showsWarning
+        let (down, isMacOffline) = withObservationTracking {
+            (MenuBarStatusViewModel.shared.showsWarning, MenuBarStatusViewModel.shared.isMacOffline)
         } onChange: {
             Task { @MainActor [weak self] in self?.updateIcon() }
         }
@@ -48,9 +49,10 @@ final class StatusBarController: NSObject, NSWindowDelegate {
                 .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
             image?.isTemplate = false
         } else {
-            image = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "SignalBar")
+            image = NSImage(systemSymbolName: isMacOffline ? "wifi.slash" : "waveform.path.ecg", accessibilityDescription: "SignalBar")
             image?.isTemplate = true
         }
+        statusItem?.button?.toolTip = isMacOffline ? AppLocale.string("Mac offline") : nil
         statusItem?.button?.image = image
     }
 

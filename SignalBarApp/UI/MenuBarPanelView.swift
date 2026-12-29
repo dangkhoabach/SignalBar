@@ -60,6 +60,8 @@ private struct MenuBarPanelContent: View {
             Spacer()
             if !model.downTargets.isEmpty {
                 StatusPill("\(model.downTargets.count) down", systemImage: "exclamationmark.triangle", tone: .bad)
+            } else if model.isMacOffline {
+                StatusPill("No network", systemImage: "wifi.slash", tone: .neutral)
             } else if model.summary.unchecked > 0 {
                 StatusPill("Not checked yet", systemImage: "clock", tone: .neutral)
             } else if model.summary.monitored > 0 {
@@ -78,6 +80,8 @@ private struct MenuBarPanelContent: View {
                     Group {
                         if model.summary.monitored == 0 {
                             Text("None watched")
+                        } else if model.isMacOffline {
+                            Text("This Mac is offline")
                         } else {
                             Text("\(model.summary.up) of \(model.summary.monitored) up")
                         }
@@ -96,6 +100,12 @@ private struct MenuBarPanelContent: View {
                     }
                 }
                 .frame(height: 34)
+                if model.isMacOffline {
+                    Text("Domains are checked again as soon as this Mac has a network.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 Label("No domains yet.", systemImage: "waveform.path.ecg").foregroundStyle(Theme.muted)
             }

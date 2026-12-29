@@ -89,7 +89,7 @@ import Testing
         let sql = try #require(plans.values.last { $0.contains("AVG(CASE") })
 
         let plan = try repo.dbQueue.read { db in
-            try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN " + sql, arguments: [now]).map { $0["detail"] as String }.joined(separator: "\n")
+            try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN " + sql, arguments: [now, ""]).map { $0["detail"] as String }.joined(separator: "\n")
         }
         #expect(plan.contains("idx_check_results_target_time (target_id=? AND checked_at>?)"))
         #expect(!plan.contains("SCAN c"))

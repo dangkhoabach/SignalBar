@@ -147,7 +147,8 @@ public struct TargetRepository: Sendable {
     }
 
     /// The name and last error of a watched domain whose failures have
-    /// reached `threshold`; `nil` while it is up, paused or turned off.
+    /// reached `threshold`; `nil` while it is up, paused or turned off, or
+    /// while this Mac is offline and can't tell.
     func reportedOutage(id: Int64, threshold: Int) throws -> (name: String, error: String?)? {
         try dbQueue.read { db in
             try Row.fetchOne(
@@ -161,7 +162,10 @@ public struct TargetRepository: Sendable {
                     AND (t.paused_until IS NULL OR t.paused_until <= datetime('now'))
                     """,
                 arguments: [id, max(threshold, 1)]
-            ).map { ($0["name"], $0["error"]) }
+            ).flatMap { row in
+                let error: String? = row["error"]
+                return error == CheckFailure.offline.message ? nil : (row["name"], error)
+            }
         }
     }
 
@@ -286,7 +290,8 @@ public struct TargetRepository: Sendable {
     ///
     /// Summed by SQLite in one query. Joined from `targets` so each target's
     /// day is read straight from `idx_check_results_target_time`: filtering
-    /// `check_results` by time alone would read the whole history.
+    /// `check_results` by time alone would read the whole history. Checks made
+    /// while this Mac was offline are left out, like the time nobody checked.
     public func dayTimelines(now: Date = Date()) throws -> [Int64: DayTimeline] {
         try dbQueue.read { db in try Self.dayTimelines(db, now: now) }
     }
@@ -301,10 +306,10 @@ public struct TargetRepository: Sendable {
                    SUM(c.success = 0) AS failures,
                    AVG(CASE WHEN c.success THEN c.response_time_ms END) AS average_ms
             FROM targets t
-            CROSS JOIN check_results c ON c.target_id = t.id AND c.checked_at >= ?
+            CROSS JOIN check_results c ON c.target_id = t.id AND c.checked_at >= ? AND c.error_message IS NOT ?
             \(targetId == nil ? "" : "WHERE t.id = ?")
             GROUP BY 1, 2
-            """, arguments: targetId.map { [empty.start, $0] } ?? [empty.start])
+            """, arguments: [empty.start, CheckFailure.offline.message] + (targetId.map { [$0] } ?? []))
         var timelines: [Int64: DayTimeline] = [:]
         for row in rows {
             let index = (row["slot"] as Int) - firstSlot
@@ -328,9 +333,9 @@ public struct TargetRepository: Sendable {
                     ORDER BY checked_at DESC LIMIT 1
                     """, arguments: [id])
                 let since = try Date.fetchOne(db, sql: """
-                    SELECT checked_at FROM check_results WHERE target_id = ? AND checked_at > ?
+                    SELECT checked_at FROM check_results WHERE target_id = ? AND checked_at > ? AND error_message IS NOT ?
                     ORDER BY checked_at ASC LIMIT 1
-                    """, arguments: [id, lastAnswer ?? .distantPast])
+                    """, arguments: [id, lastAnswer ?? .distantPast, CheckFailure.offline.message])
                 if let since { outages[id] = Outage(since: since, lastAnswerAt: lastAnswer) }
             }
             return outages
@@ -384,7 +389,11 @@ public struct TargetRepository: Sendable {
     /// is checked explicitly (the old Rust query predates that column and
     /// only checked the sentinel-date `paused_until`, which this schema no
     /// longer sets for indefinite pauses, see the schema cleanup migration).
-    public func dueForHTTPCheck() throws -> [Target] {
+    ///
+    /// `isBackOnline`: there is a network, so a domain last checked without
+    /// one is asked again now and not after the rest of its interval. Half a
+    /// minute apart, in case macOS goes on calling the Mac offline.
+    public func dueForHTTPCheck(isBackOnline: Bool = false) throws -> [Target] {
         try dbQueue.read { db in
             try Target.fetchAll(
                 db,
@@ -393,8 +402,12 @@ public struct TargetRepository: Sendable {
                     WHERE enabled = 1 AND check_http = 1 AND paused_indefinitely = 0
                     AND (paused_until IS NULL OR paused_until <= datetime('now'))
                     AND (last_checked_at IS NULL
-                         OR (julianday('now') - julianday(last_checked_at)) * 86400 >= check_interval_secs)
-                    """
+                         OR (julianday('now') - julianday(last_checked_at)) * 86400 >= check_interval_secs
+                         OR (?1 AND (julianday('now') - julianday(last_checked_at)) * 86400 >= 30
+                             AND (SELECT error_message FROM check_results WHERE target_id = targets.id
+                                  ORDER BY checked_at DESC, id DESC LIMIT 1) = ?2))
+                    """,
+                arguments: [isBackOnline, CheckFailure.offline.message]
             )
         }
     }
@@ -445,6 +458,9 @@ public struct TargetRepository: Sendable {
     /// consecutive-failure/slow streaks used to decide alert transitions —
     /// ports `store_result` minus the actual notification call, which the
     /// caller (Scheduler) makes based on the returned transition.
+    ///
+    /// A check made while this Mac was offline leaves the streaks alone: it is
+    /// neither one more failure nor the end of an outage.
     @discardableResult
     public func storeCheckResult(targetId: Int64, outcome: HttpCheckOutcome, responseTimeAlertThresholdMs: Int) throws -> AlertTransition {
         try dbQueue.write { db in
@@ -456,6 +472,12 @@ public struct TargetRepository: Sendable {
             try db.execute(sql: "UPDATE targets SET last_checked_at = datetime('now') WHERE id = ?", arguments: [targetId])
 
             let previous = try AlertState.fetchOne(db, key: targetId) ?? AlertState(targetId: targetId)
+            if outcome.isMacOffline {
+                return AlertTransition(
+                    previousFailures: previous.consecutiveFailures, newFailures: previous.consecutiveFailures,
+                    previousSlow: previous.consecutiveSlow, newSlow: previous.consecutiveSlow, isSlow: false
+                )
+            }
             let newFailures = outcome.success ? 0 : previous.consecutiveFailures + 1
             let isSlow = responseTimeAlertThresholdMs > 0 && outcome.success && outcome.responseTimeMs > responseTimeAlertThresholdMs
             let newSlow = isSlow ? previous.consecutiveSlow + 1 : 0

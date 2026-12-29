@@ -117,10 +117,7 @@ final class MenuBarStatusViewModel {
     /// The domains to list as down: enabled, not paused, and failing at
     /// their latest check.
     nonisolated static func down(in overview: [TargetOverview], now: Date = Date()) -> [TargetOverview] {
-        overview.filter { item in
-            let paused = item.target.pausedIndefinitely || (item.target.pausedUntil.map { $0 > now } ?? false)
-            return item.target.enabled && !paused && item.latestCheck?.success == false
-        }
+        overview.filter { TargetStatus(overview: $0, now: now) == .down }
     }
 
     var hasTargets: Bool { (domainsTotal ?? 0) > 0 }
@@ -134,4 +131,8 @@ final class MenuBarStatusViewModel {
     /// a problem shows without opening the panel. The same domains the panel
     /// lists: a paused one, or one not checked yet, is not a problem.
     var hasDownTargets: Bool { !downTargets.isEmpty }
+
+    /// The latest checks found this Mac without a network. That is no reason
+    /// for a red icon, but the pulse would say that all is well.
+    var isMacOffline: Bool { summary.macOffline > 0 }
 }

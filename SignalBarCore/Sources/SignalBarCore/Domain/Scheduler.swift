@@ -159,7 +159,7 @@ public actor Scheduler {
     // MARK: - HTTP checks
 
     private func runHTTPChecks() async throws {
-        let due = try targetRepo.dueForHTTPCheck()
+        let due = try targetRepo.dueForHTTPCheck(isBackOnline: NetworkPath.current.isAvailable())
         guard !due.isEmpty else { return }
         try await runHTTPChecks(on: due)
     }
@@ -197,9 +197,10 @@ public actor Scheduler {
         }
     }
 
-    private func storeAndNotify(target: Target, outcome: HttpCheckOutcome, settings: AppSettings) async {
+    func storeAndNotify(target: Target, outcome: HttpCheckOutcome, settings: AppSettings) async {
         guard let targetId = target.id,
-              let transition = try? targetRepo.storeCheckResult(targetId: targetId, outcome: outcome, responseTimeAlertThresholdMs: settings.responseTimeAlertThresholdMs)
+              let transition = try? targetRepo.storeCheckResult(targetId: targetId, outcome: outcome, responseTimeAlertThresholdMs: settings.responseTimeAlertThresholdMs),
+              !outcome.isMacOffline
         else { return }
 
         let route = "/targets/\(targetId)"

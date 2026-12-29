@@ -29,6 +29,11 @@ public struct CheckResult: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+extension CheckResult {
+    /// Made while this Mac had no network, so it says nothing about the website.
+    public var isMacOffline: Bool { !success && errorMessage == CheckFailure.offline.message }
+}
+
 extension CheckResult: FetchableRecord, MutablePersistableRecord {
     public static let databaseTableName = "check_results"
 
