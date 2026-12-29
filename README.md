@@ -20,6 +20,10 @@ idle cost.
   reordering of targets and groups and inline renaming.
 - **The last 24 hours at a glance**: a heartbeat over all domains and a bar for every stretch of the
   day on each row. A domain that is down comes first, with since when and why.
+- **Uptime history**: 7, 30 or 90 days, and a year once there is that much to show, for all domains
+  at once or for one: a cell for every day with the share of it the domain was down, the outages
+  with how long each took, the average response of each day, and how much of the time was watched.
+  See [How uptime is counted](#how-uptime-is-counted).
 - **Pause, resume and mute**: snooze a target for 30 minutes, 1, 4 or 24 hours, or indefinitely, or
   mute it: it is still checked and shown as down, but sends no alerts.
 - **Server Manager**: manage remote Linux servers over SSH, including systemd services, nginx
@@ -55,9 +59,12 @@ idle cost.
   only.
 - **Alerts and reports**: native notifications that open the right screen, webhooks (Slack,
   Discord or plain JSON) posted straight from this Mac, and scheduled email reports (see below).
-- **Import and export** domains and servers as JSON. Server exports never include credentials.
+- **Import and export** domains and servers as JSON. Server exports never include credentials. The
+  history of a domain exports as CSV (days, outages or every check) or as JSON with all of it.
 - **Menu bar panel**: how many domains are up, the ones that are down with the reason, one click
-  to open each; the icon turns into a red triangle while one is down.
+  to open each; the icon turns into a red triangle while one is down. While the Mac itself has no
+  network, nothing is called down and no alert is sent: the icon and the panel say so instead, and
+  the domains are checked again as soon as the network is back.
 - Launch at login, light and dark appearance, English and Vietnamese.
 
 The Mac's own stats, the list of running apps, Cleanup and the temperature and battery alerts
@@ -79,6 +86,25 @@ once from **System Settings → Privacy & Security → Open Anyway**. Updates th
 
 SignalBar was called DKB Monitor up to version 2.1.3. It is the same app with the same bundle
 identifier, so an installed copy keeps its targets, settings and updates.
+
+### How uptime is counted
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/history-dark.webp"><img src="docs/screenshots/history-light.webp" alt="The page of a domain over 30 days: uptime, downtime, incidents and response, a cell for every day, and the latency of each day"></picture>
+
+Uptime is the share of the *watched* time a domain was up, not a share of the checks, and it is
+rounded down, so 100% means not a second down.
+
+- SignalBar runs on your Mac, so it only knows about the time the Mac was awake and SignalBar was
+  running. Time asleep, time the app was closed and time a domain was paused is no data: it counts
+  neither as up nor as down.
+- Checks made while the Mac itself had no network are left out the same way. If the Mac is
+  connected but the internet provider is down, the domains do count as down: from here the two
+  look the same.
+- Where less than 95% of a period was watched, the share stands beside the uptime. 100% of two
+  hours is not 100% of a month.
+
+Single checks are kept for 90 days and the daily figures and outages for 400, both adjustable in
+Settings › Checks & Alerts.
 
 ### Email reports
 
@@ -157,8 +183,8 @@ settings beside an installed SignalBar.
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 483 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 105 tests
+cd SignalBarCore && swift test   # 488 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 107 tests
 ```
 
 The firewall tests that need a real server are skipped unless the lab container is running: see
