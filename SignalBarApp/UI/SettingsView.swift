@@ -320,6 +320,14 @@ struct SettingsView: View {
                 value: $viewModel.settings.historyRetentionDays, in: 0...365, step: 5,
                 suffix: "days", zeroMeans: "0 = forever"
             )
+            labeledStepper(
+                "Daily summaries",
+                value: $viewModel.settings.historySummaryDays, in: 0...3650, step: 50,
+                suffix: "days", zeroMeans: "0 = forever"
+            )
+            Text("Single checks take the most room. Uptime by day and incidents are kept longer, about 15 KB a year for each domain.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -625,6 +633,9 @@ struct SettingsView: View {
 
         var body: some View {
             TextField("", text: $text)
+                // Or a form gives the empty label a line of its own from three
+                // digits on.
+                .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 56)

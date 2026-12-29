@@ -7,7 +7,7 @@ import SwiftUI
 struct DayStrip: View {
     let cells: [Cell]
     /// The whole strip in words; a drawing's separate value never reaches VoiceOver.
-    let summary: Text
+    let summary: String
     /// The cells add up several domains, so their hours are more than a day has.
     var isTotal = false
     var onSelect: ((Date) -> Void)?
@@ -64,7 +64,7 @@ struct DayStrip: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(summary)
+        .accessibilityLabel(Text(verbatim: summary))
         .accessibilityAddTraits(.isImage)
     }
 
@@ -272,6 +272,10 @@ enum UptimeText {
     }
 }
 
+extension HistoryProgress {
+    var title: Text { Text("Building history… \(done) of \(total) days") }
+}
+
 extension HistoryRange {
     /// Where the choice is kept, one for the Domains page and the page of a domain.
     static let storageKey = "historyRange"
@@ -282,10 +286,15 @@ extension HistoryRange {
         return allCases.filter { $0 != .year || selected == .year || firstDay.map { $0 < quarter } ?? false }
     }
 
-    /// What a strip of days says to VoiceOver.
-    func spoken(_ summary: RangeSummary) -> Text {
-        guard let percent = summary.uptimePercent else { return Text("No checks in this period.") }
-        return Text("\(Text(title)): \(UptimeText.percent(percent)) up, down \(UptimeText.duration(summary.downSecs))")
+    /// All a strip of days says, for VoiceOver and to be copied: "Last 30
+    /// days: 99.95% up, 2 incidents, down 21 min, watched 83% of the time".
+    func spoken(_ summary: RangeSummary, incidents: Int) -> String {
+        guard let percent = summary.uptimePercent, let watched = summary.watchedPercent else {
+            return AppLocale.string("No checks in this period.")
+        }
+        let title = AppLocale.string(title), incidents = AppLocale.string("\(incidents) incidents")
+        let up = UptimeText.percent(percent), down = UptimeText.duration(summary.downSecs)
+        return AppLocale.string("\(title): \(up) up, \(incidents), down \(down), watched \(watched)% of the time")
     }
 
     func over(_ percent: Text) -> Text {

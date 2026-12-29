@@ -350,7 +350,8 @@ public struct TargetRepository: Sendable {
     public func observeDetail(targetId: Int64, range: HistoryRange, day: DateInterval) -> AsyncValueObservation<TargetDetail?> {
         ValueObservation
             .tracking { db in try Self.detail(db, targetId: targetId, range: range, day: day, now: Date()) }
-            .values(in: dbQueue)
+            // A page that is slower than the changes needs only the last one.
+            .values(in: dbQueue, bufferingPolicy: .bufferingNewest(1))
     }
 
     private static func detail(
@@ -367,7 +368,8 @@ public struct TargetRepository: Sendable {
             dayHistory: checks.filter(sql: "checked_at >= ? AND checked_at < ?", arguments: [day.start, day.end]).fetchAll(db),
             firstDay: Int.fetchOne(db, sql: "SELECT MIN(day) FROM uptime_days WHERE target_id = ?", arguments: [targetId]),
             alertThreshold: settings.failureAlertThreshold,
-            retentionDays: settings.historyRetentionDays
+            retentionDays: settings.historyRetentionDays,
+            building: HistoryRepository.progress(db, now: now)
         )
         if range == .day {
             detail.lastDay = try checks.filter(sql: "checked_at >= ?", arguments: [now.addingTimeInterval(-86_400)]).fetchAll(db)

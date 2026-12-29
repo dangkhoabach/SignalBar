@@ -108,6 +108,9 @@ struct UptimeLedger: Sendable {
                     arguments: [percentiles?.p50, percentiles?.p95, target, day]
                 )
             }
+            // SQLite tells nobody about changes in a table without row ids.
+            // Every other step also writes to one that has them.
+            if !ended.isEmpty { try db.notifyChanges(in: Table("uptime_days")) }
             return ended.count
         }
     }

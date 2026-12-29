@@ -19,6 +19,21 @@ final class AppNavigationState {
     /// state and isn't reachable from here.
     var pendingDetailTargetID: Int64?
 
+    /// The page of a domain while it is open, for File › Export History….
+    /// Not a focused value: that is only there while the window is in front.
+    weak var openDomain: TargetDetailViewModel?
+
+    /// SwiftUI looks at a menu's items again only when the menu is about to
+    /// open. Until then a shortcut meets the old state, and ⌘E did nothing on
+    /// a page that had just been opened. Deferred, so the change is in place.
+    func refreshMenus() {
+        DispatchQueue.main.async {
+            for case let menu? in (NSApp.mainMenu?.items ?? []).map(\.submenu) {
+                menu.delegate?.menuNeedsUpdate?(menu)
+            }
+        }
+    }
+
     /// The same idea for the Server Manager's own `NavigationPath`, used by
     /// the remote resource alerts' `/servers/<id>` route.
     var pendingDetailServerID: Int64?

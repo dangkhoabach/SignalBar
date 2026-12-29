@@ -85,6 +85,13 @@ public struct TargetHistory: Equatable, Sendable {
     public var incidents: [IncidentRecord] = []
 }
 
+/// How far the history has got while it is made from the checks of an earlier
+/// version, in days.
+public struct HistoryProgress: Equatable, Sendable {
+    public var done: Int
+    public var total: Int
+}
+
 /// Every domain over a range, for a list of them.
 public struct OverviewHistory: Equatable, Sendable {
     /// Empty for the last 24 hours, which are drawn from the checks themselves.
@@ -93,4 +100,6 @@ public struct OverviewHistory: Equatable, Sendable {
     public var firstDay: Int?
     /// From how many failed checks on an outage is told about, and not only counted.
     public var alertThreshold: Int
+    /// `nil` once every check was counted.
+    public var building: HistoryProgress?
 }

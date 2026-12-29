@@ -35,6 +35,8 @@ public struct TargetDetail: Equatable, Sendable {
     public var alertThreshold: Int
     /// How long single checks are kept; 0 is forever.
     public var retentionDays: Int
+    /// While `history` still lacks days; `nil` once every check was counted.
+    public var building: HistoryProgress?
     /// Every check of the last 24 hours, newest first, and the same in slots:
     /// only when that is the range.
     public var lastDay: [CheckResult] = []

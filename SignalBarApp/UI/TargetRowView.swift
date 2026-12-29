@@ -45,8 +45,8 @@ struct TargetRowView: View {
             .frame(width: min(max(listWidth * 0.19, 120), 230), alignment: .leading)
 
             Group {
-                if let history, let days {
-                    DayStrip(cells: days.cells, summary: Text(verbatim: history.stripLabel))
+                if let days {
+                    DayStrip(cells: days.cells, summary: days.spoken)
                 } else if history == nil, let timeline {
                     CheckBars(timeline: timeline)
                 } else {
@@ -135,13 +135,13 @@ struct TargetRowView: View {
                 Text(verbatim: UptimeText.percent(percent))
                 if let watched = summary.watchedPercent, watched < 95 {
                     Image(systemName: "eye").font(.system(size: 9.5))
-                        .accessibilityLabel(Text(verbatim: history?.watchedLabel ?? ""))
                     Text(verbatim: "\(watched)%")
                 }
             }
             .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
             .help(Text(verbatim: history?.uptimeHelp ?? ""))
-            .accessibilityElement(children: .combine)
+            // The strip beside it says both.
+            .accessibilityHidden(true)
         }
     }
 

@@ -362,6 +362,8 @@ struct RangeOverview: Equatable, Sendable {
     struct Row: Equatable, Sendable {
         var cells: [DayStrip.Cell]
         var summary: RangeSummary
+        /// What VoiceOver says about them.
+        var spoken: String
     }
 
     let range: HistoryRange
@@ -372,25 +374,28 @@ struct RangeOverview: Equatable, Sendable {
     private(set) var total = RangeSummary()
     /// Outages long enough to be told about.
     private(set) var incidents = 0
-    /// What every row says about itself, put together once: a list being
-    /// scrolled spent more time on translating these than on drawing.
-    let stripLabel: String
+    /// While the days are still being added up for the first time.
+    let building: HistoryProgress?
+    /// The same in every row, put together once: a list being scrolled spent
+    /// more time on translating it than on drawing.
     let uptimeHelp: String
-    let watchedLabel: String
 
     init(_ overview: OverviewHistory, range: HistoryRange, now: Date = Date()) {
         self.range = range
         let title = AppLocale.string(range.title)
-        stripLabel = AppLocale.string("Uptime by day: \(title)")
         uptimeHelp = AppLocale.string("\(title): uptime, and how much of the time was watched")
-        watchedLabel = AppLocale.string("watched")
+        building = overview.building
         let blank = DayStrip.blank(count: range.rawValue, now: now)
         for (id, history) in overview.histories where !history.days.isEmpty {
-            rows[id] = Row(cells: DayStrip.fill(blank, with: history.days), summary: history.summary)
+            let incidents = history.incidents.count { $0.isConfirmed(threshold: overview.alertThreshold) }
+            rows[id] = Row(
+                cells: DayStrip.fill(blank, with: history.days), summary: history.summary,
+                spoken: range.spoken(history.summary, incidents: incidents)
+            )
             total.upSecs += history.summary.upSecs
             total.downSecs += history.summary.downSecs
             total.spanSecs += history.summary.spanSecs
-            incidents += history.incidents.count { $0.isConfirmed(threshold: overview.alertThreshold) }
+            self.incidents += incidents
         }
         cells = DayStrip.combined(rows.values.map(\.cells))
     }

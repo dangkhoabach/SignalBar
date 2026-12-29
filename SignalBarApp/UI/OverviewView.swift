@@ -397,7 +397,7 @@ private struct DomainsHero: View {
     /// Every domain's days as one strip, over what they add up to.
     private func days(_ history: RangeOverview) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            DayStrip(cells: history.cells, summary: history.range.spoken(history.total), isTotal: true)
+            DayStrip(cells: history.cells, summary: history.range.spoken(history.total, incidents: history.incidents), isTotal: true)
                 .frame(maxHeight: 58)
                 // Room for the text above the cell under the pointer.
                 .padding(.top, 14)
@@ -406,6 +406,7 @@ private struct DomainsHero: View {
     }
 
     private func total(_ history: RangeOverview) -> Text {
+        if let building = history.building { return building.title }
         guard let percent = history.total.uptimePercent else { return Text("No checks in this period.") }
         let figure = Text(verbatim: UptimeText.percent(percent)).fontWeight(.semibold).foregroundStyle(.primary)
         let line = Text("\(history.range.over(figure)) · \(Text("\(history.incidents) incidents"))")

@@ -682,12 +682,12 @@
         }
       }
     },
-    "%@: %@ up, down %@" : {
+    "%@: %@ up, %@, down %@, watched %lld%% of the time" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@: hoạt động %2$@, sập %3$@"
+            "value" : "%1$@: hoạt động %2$@, %3$@, sập %4$@, theo dõi được %5$lld%% thời gian"
           }
         }
       }
@@ -904,6 +904,26 @@
         }
       }
     },
+    "Building history… %lld of %lld days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang dựng lịch sử… %1$lld trên %2$lld ngày"
+          }
+        }
+      }
+    },
+    "Checks (CSV)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lượt kiểm tra (CSV)"
+          }
+        }
+      }
+    },
     "Checks older than %lld days are not kept. The daily summary is." : {
       "localizations" : {
         "vi" : {
@@ -914,12 +934,52 @@
         }
       }
     },
+    "Copy Summary" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tóm tắt"
+          }
+        }
+      }
+    },
+    "Couldn't Export the History" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không xuất được lịch sử"
+          }
+        }
+      }
+    },
     "Couldn't Read the History" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không đọc được lịch sử"
+          }
+        }
+      }
+    },
+    "Daily summaries" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng kết theo ngày"
+          }
+        }
+      }
+    },
+    "Daily Summary (CSV)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng kết theo ngày (CSV)"
           }
         }
       }
@@ -984,12 +1044,42 @@
         }
       }
     },
+    "Everything (JSON)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả (JSON)"
+          }
+        }
+      }
+    },
     "Expired" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đã hết hạn"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất"
+          }
+        }
+      }
+    },
+    "Export History…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất lịch sử…"
           }
         }
       }
@@ -1108,6 +1198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sự cố"
+          }
+        }
+      }
+    },
+    "Incidents (CSV)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sự cố (CSV)"
           }
         }
       }
@@ -1812,12 +1912,42 @@
         }
       }
     },
+    "Response: %lld ms on average" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phản hồi: trung bình %lld ms"
+          }
+        }
+      }
+    },
+    "Response: %lld ms on average, p95 %lld ms" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phản hồi: trung bình %1$lld ms, p95 %2$lld ms"
+          }
+        }
+      }
+    },
     "Show All %lld" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiện cả %lld"
+          }
+        }
+      }
+    },
+    "Single checks take the most room. Uptime by day and incidents are kept longer, about 15 KB a year for each domain." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từng lượt kiểm tra chiếm nhiều chỗ nhất. Uptime theo ngày và sự cố được giữ lâu hơn, khoảng 15 KB mỗi năm cho một domain."
           }
         }
       }
@@ -2028,6 +2158,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subnet mask"
+          }
+        }
+      }
+    },
+    "The rest of the page works meanwhile." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần còn lại của trang vẫn dùng được."
           }
         }
       }
@@ -2446,16 +2586,6 @@
         }
       }
     },
-    "Uptime by day: %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uptime theo ngày: %@"
-          }
-        }
-      }
-    },
     "VPN" : {
       "localizations" : {
         "vi" : {
@@ -2532,16 +2662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trước đó là %@"
-          }
-        }
-      }
-    },
-    "watched" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "theo dõi được"
           }
         }
       }

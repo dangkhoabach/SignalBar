@@ -1,3 +1,4 @@
+import AppKit
 import SignalBarCore
 import Foundation
 import Observation
@@ -51,6 +52,7 @@ final class TargetDetailViewModel {
     /// How many times the page has appeared without going away, see
     /// `OverviewViewModel.viewers`.
     private var viewers = 0
+    var isOpen: Bool { viewers > 0 }
 
     func start(targetId: Int64) {
         viewers += 1
@@ -92,6 +94,8 @@ final class TargetDetailViewModel {
                 for try await snapshot in repo.observeDetail(targetId: targetId, range: range, day: day) {
                     guard !Task.isCancelled else { break }
                     self?.show(snapshot, of: range)
+                    // While a history is made it changes a hundred times a second.
+                    try await Task.sleep(for: .milliseconds(200))
                 }
             } catch {
                 // Observation stream failed - leave the last known snapshot in place.
@@ -135,6 +139,45 @@ final class TargetDetailViewModel {
             percentiles = found
             isReadingPercentiles = false
         }
+    }
+
+    // MARK: - Out of the app
+
+    private(set) var isExporting = false
+    /// Not while days are still missing: the figures would be wrong.
+    var canExport: Bool { detail.map { $0.building == nil } ?? false && !isExporting }
+    /// Why the last export failed.
+    var exportError: String?
+
+    /// Asks what to write and where to.
+    func export() {
+        guard canExport, let historyRepo, let target = detail?.target, let id = target.id else { return }
+        let range = range
+        isExporting = true
+        Task {
+            defer { isExporting = false }
+            let panel = HistoryExportPanel(range: range) { $0.fileName(for: target.name, range: range) }
+            guard let (kind, url) = await panel.run() else { return }
+            do { try await historyRepo.export(kind, targetId: id, range: range, to: url) } catch { exportError = error.localizedDescription }
+        }
+    }
+
+    /// The figures of the page as a few lines for a message.
+    var summaryText: String? {
+        guard let detail else { return nil }
+        let summary = detail.history.summary
+        var lines = ["\(detail.target.name) (\(detail.target.url))", range.spoken(summary, incidents: incidents.count)]
+        if let average = summary.averageMs {
+            lines.append(percentiles.map { AppLocale.string("Response: \(average) ms on average, p95 \($0.p95) ms") }
+                ?? AppLocale.string("Response: \(average) ms on average"))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    func copySummary() {
+        guard let summaryText else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(summaryText, forType: .string)
     }
 
     // MARK: - What the page shows

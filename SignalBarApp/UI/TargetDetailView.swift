@@ -10,6 +10,7 @@ struct TargetDetailView: View {
         historyRepo: AppDatabase.shared.map { HistoryRepository(dbQueue: $0.dbQueue) }
     )
     @AppStorage(HistoryRange.storageKey) private var range = HistoryRange.day
+    private let navigationState = AppNavigationState.shared
     @State private var isShowingCalendar = false
     @State private var isShowingBriefFailures = false
     @State private var isShowingAllIncidents = false
@@ -22,7 +23,11 @@ struct TargetDetailView: View {
             if let detail = viewModel.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        rangePicker
+                        HStack {
+                            rangePicker
+                            Spacer()
+                            exportMenu
+                        }
                         statTiles(detail)
                         if detail.target.checkHTTP || detail.history.summary.watchedPercent ?? 0 > 0 {
                             strip(detail)
@@ -55,8 +60,22 @@ struct TargetDetailView: View {
         .onAppear {
             viewModel.range = range
             viewModel.start(targetId: targetId)
+            navigationState.openDomain = viewModel
         }
-        .onDisappear { viewModel.stop() }
+        .onDisappear {
+            viewModel.stop()
+            if !viewModel.isOpen, navigationState.openDomain === viewModel { navigationState.openDomain = nil }
+            navigationState.refreshMenus()
+        }
+        .onChange(of: viewModel.canExport, initial: true) { navigationState.refreshMenus() }
+        .alert("Couldn't Export the History", isPresented: Binding(
+            get: { viewModel.exportError != nil },
+            set: { if !$0 { viewModel.exportError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: viewModel.exportError ?? "")
+        }
         .onChange(of: range) { _, new in
             viewModel.range = new
             isShowingBriefFailures = false
@@ -74,6 +93,19 @@ struct TargetDetailView: View {
         .labelsHidden()
         .tint(Theme.accentFill)
         .fixedSize()
+    }
+
+    private var exportMenu: some View {
+        Menu {
+            Button("Copy Summary") { viewModel.copySummary() }
+            Button("Export History…") { viewModel.export() }
+        } label: {
+            Label("Export", systemImage: "square.and.arrow.up")
+        }
+        .menuStyle(.button)
+        .glassButton()
+        .fixedSize()
+        .disabled(!viewModel.canExport)
     }
 
     // MARK: - Figures
@@ -145,29 +177,44 @@ struct TargetDetailView: View {
     private func strip(_ detail: TargetDetail) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(range == .day ? "Each 20 minutes" : "Each day").font(.headline)
-            VStack(alignment: .leading, spacing: 6) {
-                Group {
-                    if range == .day {
-                        CheckBars(timeline: detail.timeline ?? DayTimeline(endingAt: Date()))
-                    } else {
-                        DayStrip(cells: viewModel.cells, summary: range.spoken(detail.history.summary)) { viewModel.selectedDay = $0 }
-                    }
+            if range != .day, let building = detail.building {
+                VStack(alignment: .leading, spacing: 8) {
+                    building.title.font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    ProgressView(value: Double(building.done), total: Double(building.total)).tint(Theme.accentFill).labelsHidden()
+                    Text("The rest of the page works meanwhile.").font(.caption).foregroundStyle(Theme.muted)
                 }
-                .frame(height: 44)
-                // Room for the text above the bar under the pointer.
-                .padding(.top, 14)
-                HStack {
-                    range == .day ? Text("24 hours ago") : Text("\(range.rawValue - 1) days ago")
-                    Spacer()
-                    range == .day ? Text("Now") : Text("Today")
-                }
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-                stripNote(detail).font(.caption).foregroundStyle(Theme.muted)
+                .padding(14)
+                .cardSurface()
+                .accessibilityElement(children: .combine)
+            } else {
+                days(detail)
             }
-            .padding(14)
-            .cardSurface()
         }
+    }
+
+    private func days(_ detail: TargetDetail) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Group {
+                if range == .day {
+                    CheckBars(timeline: detail.timeline ?? DayTimeline(endingAt: Date()))
+                } else {
+                    DayStrip(cells: viewModel.cells, summary: range.spoken(detail.history.summary, incidents: viewModel.incidents.count)) { viewModel.selectedDay = $0 }
+                }
+            }
+            .frame(height: 44)
+            // Room for the text above the bar under the pointer.
+            .padding(.top, 14)
+            HStack {
+                range == .day ? Text("24 hours ago") : Text("\(range.rawValue - 1) days ago")
+                Spacer()
+                range == .day ? Text("Now") : Text("Today")
+            }
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
+            stripNote(detail).font(.caption).foregroundStyle(Theme.muted)
+        }
+        .padding(14)
+        .cardSurface()
     }
 
     private func stripNote(_ detail: TargetDetail) -> Text {

@@ -21,7 +21,7 @@ import Testing
     private func addTarget(_ id: Int, interval: Int = 300, createdAt: Int = midnight - 400 * day) throws {
         try queue.write { db in
             try db.execute(
-                sql: "INSERT INTO targets (id, name, url, check_interval_secs, created_at) VALUES (?1, 'Site ' || ?1, ?2, ?3, datetime(?4, 'unixepoch'))",
+                sql: "INSERT INTO targets (id, name, url, check_interval_secs, created_at, sort_order) VALUES (?1, 'Site ' || ?1, ?2, ?3, datetime(?4, 'unixepoch'), ?1)",
                 arguments: [id, "https://\(id).example.com", interval, createdAt]
             )
         }
@@ -255,6 +255,26 @@ import Testing
         #expect(day.histories.isEmpty && day.firstDay == 20_260_501)
     }
 
+    /// Only the first count of an existing database is long enough to be told about.
+    @Test func progressCountsTheDaysThatAreDone() throws {
+        try addTarget(1)
+        let first = Self.midnight - 60 * Self.day, now = date(Self.midnight + 100)
+        try insert((0..<(60 * 144)).map { (first + $0 * 600, nil) })
+        #expect(try repo.overview(range: .month, now: now).building == HistoryProgress(done: 0, total: 61))
+
+        let ledger = UptimeLedger(dbQueue: queue)
+        try ledger.advance(limit: 144 * 20 + 1, timeZone: Self.utc)
+        #expect(try repo.overview(range: .month, now: now).building == HistoryProgress(done: 20, total: 61))
+        #expect(try TargetRepository(dbQueue: queue).detail(
+            targetId: 1, range: .month, day: DateInterval(start: now, duration: 1), now: now
+        )?.building == HistoryProgress(done: 20, total: 61))
+        // What is left is a single step.
+        try ledger.advance(limit: 1_000)
+        #expect(try repo.overview(range: .month, now: now).building == nil)
+        try count()
+        #expect(try repo.overview(range: .month, now: now).building == nil)
+    }
+
     @Test func tellsWhenNewChecksWereCounted() async throws {
         try addTarget(1)
         var histories = repo.observeHistories(range: .week, targetId: 1).makeAsyncIterator()
@@ -264,5 +284,17 @@ import Testing
         var found = try await histories.next()
         while found?[1] == nil { found = try await histories.next() }
         #expect(found?[1]?.summary.uptimePercent == 100)
+    }
+
+    /// The percentiles come last, and in a table SQLite says nothing about.
+    @Test(.timeLimit(.minutes(1))) func tellsWhenADayGotItsPercentiles() async throws {
+        try addTarget(1)
+        let yesterday = Int(Date().timeIntervalSince1970) - Self.day
+        try insert([(yesterday, nil)])
+        try count()
+        var histories = repo.observeHistories(range: .week, targetId: 1).makeAsyncIterator()
+        #expect(try await histories.next()?[1]?.days.first?.p95Ms == nil)
+        try UptimeLedger(dbQueue: queue).closeDays()
+        #expect(try await histories.next()?[1]?.days.first?.p95Ms == 100)
     }
 }

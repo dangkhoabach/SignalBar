@@ -203,4 +203,68 @@ import Testing
         defer { viewModel.stop() }
         #expect(viewModel.detail == nil)
     }
+
+    // MARK: - Out of the app
+
+    /// The lines say what the page shows, in the language of the app.
+    @Test func theSummaryHasTheFiguresOfThePage() async throws {
+        let (viewModel, repo, app) = try makeViewModel()
+        #expect(viewModel.summaryText == nil)
+        let target = try repo.add(NewTargetInput(name: "Shop", url: "https://shop.example.com"))
+        try insertChecks(app, targetId: target.id!, at: [Date().addingTimeInterval(-600), Date().addingTimeInterval(-300)])
+        while try UptimeLedger(dbQueue: app.dbQueue).advance(timeZone: .current) > 0 {}
+        viewModel.start(targetId: target.id!)
+        defer { viewModel.stop() }
+
+        let summary = try #require(viewModel.detail?.history.summary)
+        let lines = try #require(viewModel.summaryText).components(separatedBy: "\n")
+        #expect(lines.count == 3)
+        #expect(lines[0] == "Shop (https://shop.example.com)")
+        #expect(lines[1] == HistoryRange.day.spoken(summary, incidents: 0))
+        #expect(lines[1].contains("100%") && lines[1].contains("\(summary.watchedPercent!)%"))
+        #expect(lines[2].contains("100 ms"))
+    }
+
+    @Test func aStripSaysAllItsFigures() {
+        let summary = RangeSummary(upSecs: 86_100, downSecs: 300, spanSecs: 172_800)
+        let spoken = HistoryRange.month.spoken(summary, incidents: 2)
+        for figure in [UptimeText.percent(99.65), UptimeText.duration(300), "2", "50%"] { #expect(spoken.contains(figure)) }
+        #expect(!HistoryRange.month.spoken(RangeSummary(), incidents: 0).contains("%"))
+    }
+
+    @Test func aFileIsNamedAfterTheDomainAndItsDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        // 03:00 there, still the day before in UTC.
+        let now = Date(timeIntervalSince1970: 1_781_035_200)
+        #expect(HistoryExport.incidents.fileName(for: "Shop", range: .week, now: now, calendar: calendar)
+            == "Shop incidents 2026-06-04 to 2026-06-10.csv")
+        #expect(HistoryExport.everything.fileName(for: "a/b: c", range: .day, now: now, calendar: calendar)
+            == "a-b- c history 2026-06-09 to 2026-06-10.json")
+    }
+
+    /// The page fills up while the days of an existing database are counted.
+    @Test func theProgressEndsWithTheLastCheck() async throws {
+        let (viewModel, repo, app) = try makeViewModel()
+        let id = try #require(try repo.add(NewTargetInput(name: "A", url: "https://a.example.com")).id)
+        let now = Date()
+        try insertChecks(app, targetId: id, at: (0..<6_000).map { now.addingTimeInterval(Double($0 - 6_000) * 600) })
+        viewModel.range = .month
+        viewModel.start(targetId: id)
+        defer { viewModel.stop() }
+        #expect(viewModel.detail?.building?.done == 0)
+        #expect(!viewModel.canExport)
+        try await UptimeLedger(dbQueue: app.dbQueue).catchUp()
+        for _ in 0..<300 where viewModel.detail?.building != nil || viewModel.cells.last?.upSecs == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.detail?.building == nil)
+        #expect(viewModel.canExport)
+        #expect(viewModel.cells.allSatisfy { $0.watchedSecs > 0 })
+        // The last thing written is the p95 of the days that are over.
+        for _ in 0..<300 where viewModel.latency.dropLast().contains(where: { $0.p95 == nil }) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.latency.count == 30 && viewModel.latency.dropLast().allSatisfy { $0.p95 != nil })
+    }
 }

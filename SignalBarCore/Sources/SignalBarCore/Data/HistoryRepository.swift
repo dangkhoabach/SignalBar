@@ -22,7 +22,8 @@ public struct HistoryRepository: Sendable {
                 """)
             return OverviewHistory(
                 histories: range == .day ? [:] : try Self.histories(db, range: range, now: now),
-                firstDay: firstDay, alertThreshold: try SettingsRepository.load(db).failureAlertThreshold
+                firstDay: firstDay, alertThreshold: try SettingsRepository.load(db).failureAlertThreshold,
+                building: try Self.progress(db, now: now)
             )
         }
     }
@@ -54,6 +55,21 @@ public struct HistoryRepository: Sendable {
     }
 
     // MARK: - Reading
+
+    /// More checks left than one step counts happens only when the history of
+    /// an existing database is made for the first time.
+    static func progress(_ db: Database, now: Date) throws -> HistoryProgress? {
+        let through = try UptimeLedger.through(db)
+        guard let last = try Int64.fetchOne(db, sql: "SELECT MAX(id) FROM check_results"), last - through > UptimeLedger.batchSize,
+              let first = try Int.fetchOne(db, sql: """
+                  SELECT CAST(strftime('%s', checked_at) AS INTEGER) FROM check_results WHERE id = (SELECT MIN(id) FROM check_results)
+                  """) else { return nil }
+        let reached = try Int.fetchOne(db, sql: """
+            SELECT CAST(strftime('%s', checked_at) AS INTEGER) FROM check_results WHERE id <= ? ORDER BY id DESC LIMIT 1
+            """, arguments: [through]) ?? first
+        let total = max((Int(now.timeIntervalSince1970) - first) / 86_400 + 1, 1)
+        return HistoryProgress(done: min(max((reached - first) / 86_400, 0), total), total: total)
+    }
 
     static func histories(_ db: Database, range: HistoryRange, targetId: Int64? = nil, now: Date) throws -> [Int64: TargetHistory] {
         try histories(db, days: range.rawValue, targetId: targetId, now: now)
@@ -117,7 +133,7 @@ public struct HistoryRepository: Sendable {
 
     /// Where `days` days begin: 24 hours ago for one, or the midnight that
     /// makes today the last of them.
-    private static func start(_ db: Database, days: Int, now: Date) throws -> Date {
+    static func start(_ db: Database, days: Int, now: Date) throws -> Date {
         guard days > 1 else { return now.addingTimeInterval(-86_399) }
         let zone = try UptimeLedger.usedTimeZone(db).flatMap(TimeZone.init(identifier:)) ?? .current
         let calendar = CalendarDays(timeZone: zone).calendar

@@ -72,6 +72,18 @@ struct SignalBarApp: App {
             }
             // One main window: no File › New Window.
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .importExport) { ExportHistoryCommand() }
         }
+    }
+}
+
+/// For the domain whose page is open.
+private struct ExportHistoryCommand: View {
+    var body: some View {
+        let page = AppNavigationState.shared.openDomain
+        // Deferred for the same reason as "Settings…" above.
+        Button("Export History…") { DispatchQueue.main.async { page?.export() } }
+            .keyboardShortcut("e", modifiers: .command)
+            .disabled(page?.canExport != true)
     }
 }
