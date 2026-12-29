@@ -148,7 +148,8 @@ import Testing
         #expect((json["days"] as? [Any])?.count == history.days.count)
         #expect((json["incidents"] as? [Any])?.count == history.incidents.count)
         let checks = try #require(json["checks"] as? [[String: Any]])
-        #expect(checks.count == [.day: 288, .week: 6 * 288 + 134, .quarter: 11 * 288 + 134][range])
+        let expected: [HistoryRange: Int] = [.day: 288, .week: 1862, .quarter: 3302]
+        #expect(checks.count == expected[range])
         #expect(checks.last?["reason"] as? String == "Reason with \"quotes\",\nand a second line")
     }
 
