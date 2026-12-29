@@ -157,8 +157,8 @@ settings beside an installed SignalBar.
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 430 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 86 tests
+cd SignalBarCore && swift test   # 473 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 96 tests
 ```
 
 The firewall tests that need a real server are skipped unless the lab container is running: see

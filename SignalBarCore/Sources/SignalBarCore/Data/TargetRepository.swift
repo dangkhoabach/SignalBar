@@ -288,20 +288,23 @@ public struct TargetRepository: Sendable {
     /// day is read straight from `idx_check_results_target_time`: filtering
     /// `check_results` by time alone would read the whole history.
     public func dayTimelines(now: Date = Date()) throws -> [Int64: DayTimeline] {
+        try dbQueue.read { db in try Self.dayTimelines(db, now: now) }
+    }
+
+    private static func dayTimelines(_ db: Database, targetId: Int64? = nil, now: Date) throws -> [Int64: DayTimeline] {
         let empty = DayTimeline(endingAt: now)
         let firstSlot = Int(empty.start.timeIntervalSince1970) / DayTimeline.slotSecs
-        let rows = try dbQueue.read { db in
-            try Row.fetchAll(db, sql: """
-                SELECT c.target_id AS target_id,
-                       CAST(strftime('%s', c.checked_at) AS INTEGER) / \(DayTimeline.slotSecs) AS slot,
-                       COUNT(*) AS checks,
-                       SUM(c.success = 0) AS failures,
-                       AVG(CASE WHEN c.success THEN c.response_time_ms END) AS average_ms
-                FROM targets t
-                CROSS JOIN check_results c ON c.target_id = t.id AND c.checked_at >= ?
-                GROUP BY 1, 2
-                """, arguments: [empty.start])
-        }
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT c.target_id AS target_id,
+                   CAST(strftime('%s', c.checked_at) AS INTEGER) / \(DayTimeline.slotSecs) AS slot,
+                   COUNT(*) AS checks,
+                   SUM(c.success = 0) AS failures,
+                   AVG(CASE WHEN c.success THEN c.response_time_ms END) AS average_ms
+            FROM targets t
+            CROSS JOIN check_results c ON c.target_id = t.id AND c.checked_at >= ?
+            \(targetId == nil ? "" : "WHERE t.id = ?")
+            GROUP BY 1, 2
+            """, arguments: targetId.map { [empty.start, $0] } ?? [empty.start])
         var timelines: [Int64: DayTimeline] = [:]
         for row in rows {
             let index = (row["slot"] as Int) - firstSlot
@@ -335,70 +338,42 @@ public struct TargetRepository: Sendable {
     }
 
     /// `day` is the one `TargetDetail.dayHistory` is read for.
-    public func detail(targetId: Int64, day: DateInterval) throws -> TargetDetail? {
-        try dbQueue.read { db in try Self.detail(db, targetId: targetId, day: day) }
+    public func detail(targetId: Int64, range: HistoryRange, day: DateInterval, now: Date = Date()) throws -> TargetDetail? {
+        try dbQueue.read { db in try Self.detail(db, targetId: targetId, range: range, day: day, now: now) }
     }
 
-    /// Reactive counterpart of `detail(targetId:day:)` — same
+    /// Reactive counterpart of `detail(targetId:range:day:)` — same
     /// motivation as `observeOverview()`: without it, `TargetDetailView`
     /// only ever loaded once on `.onAppear` and went stale for as long as
     /// the screen stayed open, even though the scheduler kept writing fresh
     /// check results in the background.
-    public func observeDetail(targetId: Int64, day: DateInterval) -> AsyncValueObservation<TargetDetail?> {
+    public func observeDetail(targetId: Int64, range: HistoryRange, day: DateInterval) -> AsyncValueObservation<TargetDetail?> {
         ValueObservation
-            .tracking { db in try Self.detail(db, targetId: targetId, day: day) }
+            .tracking { db in try Self.detail(db, targetId: targetId, range: range, day: day, now: Date()) }
             .values(in: dbQueue)
     }
 
-    private static func detail(_ db: Database, targetId: Int64, day: DateInterval) throws -> TargetDetail? {
+    private static func detail(
+        _ db: Database, targetId: Int64, range: HistoryRange, day: DateInterval, now: Date
+    ) throws -> TargetDetail? {
         guard let target = try Target.fetchOne(db, key: targetId) else { return nil }
-        let ssl = try SslStatus.fetchOne(db, key: targetId)
-        let domain = try DomainStatus.fetchOne(db, key: targetId)
-        let now = Date()
-        let uptime24h = try HistoryRepository.histories(db, range: .day, targetId: targetId, now: now)[targetId]?.summary.uptimePercent
-        let uptime7d = try HistoryRepository.histories(db, range: .week, targetId: targetId, now: now)[targetId]?.summary.uptimePercent
         let checks = CheckResult.filter(sql: "target_id = ?", arguments: [targetId]).order(sql: "checked_at DESC")
-        var history = try checks.limit(500).fetchAll(db)
-        let dayAgo = Date(timeIntervalSinceNow: -86_400)
-        if history.count == 500, let oldest = history.last, oldest.checkedAt > dayAgo {
-            history = try checks.filter(sql: "checked_at >= ?", arguments: [dayAgo]).fetchAll(db)
-        }
-        return try TargetDetail(
-            target: target, sslStatus: ssl, domainStatus: domain,
-            uptime24hPct: uptime24h, uptime7dPct: uptime7d,
-            history: history,
+        let settings = try SettingsRepository.load(db)
+        var detail = try TargetDetail(
+            target: target,
+            sslStatus: SslStatus.fetchOne(db, key: targetId),
+            domainStatus: DomainStatus.fetchOne(db, key: targetId),
+            history: HistoryRepository.histories(db, range: range, targetId: targetId, now: now)[targetId] ?? TargetHistory(),
             dayHistory: checks.filter(sql: "checked_at >= ? AND checked_at < ?", arguments: [day.start, day.end]).fetchAll(db),
-            incidents: incidents(db, targetId: targetId, since: Date(timeIntervalSinceNow: -7 * 86_400))
+            firstDay: Int.fetchOne(db, sql: "SELECT MIN(day) FROM uptime_days WHERE target_id = ?", arguments: [targetId]),
+            alertThreshold: settings.failureAlertThreshold,
+            retentionDays: settings.historyRetentionDays
         )
-    }
-
-    /// The incidents that began, ended or were still open since `start`.
-    ///
-    /// Only the checks where the answer changed are read out of SQLite: a
-    /// week of a domain checked every minute is 10,080 rows, and this runs
-    /// again after every check while the page is open.
-    private static func incidents(_ db: Database, targetId: Int64, since start: Date) throws -> [Incident] {
-        var changes = try CheckResult.fetchAll(db, sql: """
-            SELECT * FROM (
-                SELECT *, LAG(success) OVER (ORDER BY checked_at, id) AS previous
-                FROM check_results WHERE target_id = ? AND checked_at >= ?
-            ) WHERE success IS NOT previous
-            ORDER BY checked_at DESC, id DESC
-            """, arguments: [targetId, start])
-
-        // Down already when `start` came: the incident began earlier.
-        if changes.last?.success != true {
-            let lastAnswer = try Date.fetchOne(db, sql: """
-                SELECT checked_at FROM check_results WHERE target_id = ? AND success = 1 AND checked_at < ?
-                ORDER BY checked_at DESC LIMIT 1
-                """, arguments: [targetId, start])
-            let firstFailure = try CheckResult.fetchOne(db, sql: """
-                SELECT * FROM check_results WHERE target_id = ? AND checked_at > ? AND checked_at < ?
-                ORDER BY checked_at LIMIT 1
-                """, arguments: [targetId, lastAnswer ?? .distantPast, start])
-            if let firstFailure { changes.append(firstFailure) }
+        if range == .day {
+            detail.lastDay = try checks.filter(sql: "checked_at >= ?", arguments: [now.addingTimeInterval(-86_400)]).fetchAll(db)
+            detail.timeline = try dayTimelines(db, targetId: targetId, now: now)[targetId] ?? DayTimeline(endingAt: now)
         }
-        return changes.buildIncidents()
+        return detail
     }
 
     // MARK: - Scheduling

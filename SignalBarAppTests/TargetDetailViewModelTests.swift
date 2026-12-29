@@ -1,4 +1,4 @@
-import SignalBarCore
+@testable import SignalBarCore
 import Foundation
 import GRDB
 import Testing
@@ -9,7 +9,7 @@ import Testing
     private func makeViewModel() throws -> (TargetDetailViewModel, TargetRepository, AppDatabase) {
         let app = try AppDatabase(inMemory: DatabaseQueue())
         let repo = TargetRepository(dbQueue: app.dbQueue)
-        return (TargetDetailViewModel(repo: repo), repo, app)
+        return (TargetDetailViewModel(repo: repo, historyRepo: HistoryRepository(dbQueue: app.dbQueue)), repo, app)
     }
 
     private func insertChecks(_ app: AppDatabase, targetId: Int64, at dates: [Date]) throws {
@@ -22,27 +22,54 @@ import Testing
     }
 
     /// The table reads newest-first and the chart reads left-to-right in
-    /// time, so these two orders have to stay opposites. A chart drawn from
-    /// the raw history would run backwards without looking obviously wrong.
-    @Test func chronologicalHistoryIsTheReverseOfTheTableOrder() throws {
+    /// time. A chart drawn from the raw history would run backwards without
+    /// looking obviously wrong.
+    @Test func theChartRunsForwardInTime() throws {
         let (viewModel, repo, app) = try makeViewModel()
         let target = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
         let now = Date()
-        let times = [now.addingTimeInterval(-7_200), now.addingTimeInterval(-3_600), now]
-        try insertChecks(app, targetId: target.id!, at: times)
+        try insertChecks(app, targetId: target.id!, at: [now.addingTimeInterval(-7_200), now.addingTimeInterval(-3_600), now])
 
         viewModel.start(targetId: target.id!)
         defer { viewModel.stop() }
 
-        let chronological = viewModel.chronologicalHistory.map(\.checkedAt)
-        #expect(chronological == chronological.sorted())
-        #expect(viewModel.detail?.history.map(\.checkedAt) == chronological.reversed())
+        let dates = viewModel.latency.map(\.date)
+        #expect(dates.count == 3 && dates == dates.sorted())
+        // An hour without a check of a domain checked more often is not joined.
+        #expect(Set(viewModel.latency.map(\.run)).count == 3)
     }
 
-    @Test func chronologicalHistoryIsEmptyBeforeAnythingIsLoaded() throws {
+    @Test func nothingIsShownBeforeAnythingIsLoaded() throws {
         let (viewModel, _, _) = try makeViewModel()
-        #expect(viewModel.chronologicalHistory.isEmpty)
-        #expect(viewModel.historyForSelectedDay.isEmpty)
+        #expect(viewModel.latency.isEmpty && viewModel.cells.isEmpty && viewModel.dayHistory.isEmpty)
+    }
+
+    @Test func aLongerRangeShowsADayForEachOfItsDays() async throws {
+        let (viewModel, repo, app) = try makeViewModel()
+        let target = try repo.add(NewTargetInput(name: "A", url: "https://a.com"))
+        let calendar = Calendar.current
+        let now = Date()
+        let days = [-40, -3, -2, 0].map { calendar.date(byAdding: .day, value: $0, to: now)! }
+        try insertChecks(app, targetId: target.id!, at: days)
+        while try UptimeLedger(dbQueue: app.dbQueue).advance(timeZone: .current) > 0 {}
+
+        viewModel.start(targetId: target.id!)
+        defer { viewModel.stop() }
+        #expect(viewModel.cells.isEmpty)
+
+        viewModel.range = .month
+        #expect(viewModel.cells.count == 30)
+        #expect(viewModel.cells.last?.start == calendar.startOfDay(for: now))
+        // Two days in a row are joined, the day after the gap is not.
+        #expect(viewModel.latency.map(\.run) == [0, 0, 1])
+        for _ in 0..<200 where viewModel.percentiles == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.percentiles?.sampleCount == 3)
+
+        viewModel.range = .quarter
+        #expect(viewModel.cells.count == 90)
+        #expect(viewModel.latency.count == 4)
     }
 
     /// The day picker filters by calendar day, not by a 24-hour window from
@@ -64,10 +91,10 @@ import Testing
         defer { viewModel.stop() }
 
         viewModel.selectedDay = today
-        #expect(viewModel.historyForSelectedDay.count == 2)
+        #expect(viewModel.dayHistory.count == 2)
 
         viewModel.selectedDay = yesterday
-        #expect(viewModel.historyForSelectedDay.count == 1)
+        #expect(viewModel.dayHistory.count == 1)
     }
 
     /// A domain checked every minute has 1,440 checks a day: a day before the
@@ -84,7 +111,7 @@ import Testing
         defer { viewModel.stop() }
 
         viewModel.selectedDay = threeDaysAgo
-        #expect(viewModel.historyForSelectedDay.count == 1)
+        #expect(viewModel.dayHistory.count == 1)
     }
 
     /// Choosing a day must not end the live updates.
@@ -98,10 +125,10 @@ import Testing
         viewModel.selectedDay = yesterday
         try insertChecks(app, targetId: target.id!, at: [yesterday])
 
-        for _ in 0..<200 where viewModel.historyForSelectedDay.isEmpty {
+        for _ in 0..<200 where viewModel.dayHistory.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(viewModel.historyForSelectedDay.count == 1)
+        #expect(viewModel.dayHistory.count == 1)
     }
 
     /// The summary beside the chart has to describe the same checks the
@@ -123,8 +150,8 @@ import Testing
         viewModel.start(targetId: target.id!)
         defer { viewModel.stop() }
 
-        let percentiles = try #require(viewModel.latencyPercentiles)
-        #expect(percentiles.sampleCount == viewModel.chronologicalHistory.count)
+        let percentiles = try #require(viewModel.percentiles)
+        #expect(percentiles.sampleCount == viewModel.latency.count)
         #expect(percentiles.p50 == 200)
         #expect(percentiles.p95 == 400)
     }
@@ -140,7 +167,7 @@ import Testing
         viewModel.start(targetId: target.id!)
         defer { viewModel.stop() }
 
-        #expect(viewModel.latencyPercentiles == nil)
+        #expect(viewModel.percentiles == nil)
     }
 
     @Test func startPrefetchesSynchronouslySoTheFirstFrameHasData() throws {

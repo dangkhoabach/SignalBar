@@ -612,6 +612,290 @@
         }
       }
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@ of it not watched" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, trong đó %2$@ không theo dõi"
+          }
+        }
+      }
+    },
+    "%@: %@ up, down %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: hoạt động %2$@, sập %3$@"
+          }
+        }
+      }
+    },
+    "%lld brief failures" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld brief failure"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld brief failures"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lần chập chờn"
+          }
+        }
+      }
+    },
+    "%lld brief failures, one check each" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld brief failure, one check"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld brief failures, one check each"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lần chập chờn, mỗi lần một lượt"
+          }
+        }
+      }
+    },
+    "%lld checks made while this Mac was offline are not counted" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check made while this Mac was offline is not counted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld checks made while this Mac was offline are not counted"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lượt kiểm tra lúc máy Mac mất mạng không được tính"
+          }
+        }
+      }
+    },
+    "%lld days ago" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ngày trước"
+          }
+        }
+      }
+    },
+    "+%lld brief" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld lần chập chờn"
+          }
+        }
+      }
+    },
+    "1 y" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 năm"
+          }
+        }
+      }
+    },
+    "24 h" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 giờ"
+          }
+        }
+      }
+    },
+    "24 hours ago" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 giờ trước"
+          }
+        }
+      }
+    },
+    "30 d" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 ngày"
+          }
+        }
+      }
+    },
+    "7 d" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 ngày"
+          }
+        }
+      }
+    },
+    "90 d" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 ngày"
+          }
+        }
+      }
+    },
+    "average a day, up to p95" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trung bình mỗi ngày, tới p95"
+          }
+        }
+      }
+    },
+    "Checks older than %lld days are not kept. The daily summary is." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lượt kiểm tra cũ hơn %lld ngày không còn được giữ. Tổng kết theo ngày thì còn."
+          }
+        }
+      }
+    },
+    "Couldn't Read the History" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được lịch sử"
+          }
+        }
+      }
+    },
+    "down %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sập %@"
+          }
+        }
+      }
+    },
+    "Downtime" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian sập"
+          }
+        }
+      }
+    },
+    "Each 20 minutes" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mỗi 20 phút"
+          }
+        }
+      }
+    },
+    "Each day" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từng ngày"
+          }
+        }
+      }
+    },
+    "every check" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "từng lượt kiểm tra"
+          }
+        }
+      }
+    },
+    "Expired" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết hạn"
+          }
+        }
+      }
+    },
     "From" : {
       "localizations" : {
         "vi" : {
@@ -632,12 +916,32 @@
         }
       }
     },
+    "Hide" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn"
+          }
+        }
+      }
+    },
     "HTTP" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "HTTP"
+          }
+        }
+      }
+    },
+    "HTTP checks are off for this domain." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tắt kiểm tra HTTP cho domain này."
           }
         }
       }
@@ -668,6 +972,44 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tên máy hoặc địa chỉ IP"
+          }
+        }
+      }
+    },
+    "in %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "còn %lld ngày"
+          }
+        }
+      }
+    },
+    "Incidents" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sự cố"
           }
         }
       }
@@ -778,6 +1120,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gần nhất"
+          }
+        }
+      }
+    },
+    "Last 24 hours" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 giờ qua"
+          }
+        }
+      }
+    },
+    "Last 30 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 ngày qua"
+          }
+        }
+      }
+    },
+    "Last 7 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 ngày qua"
+          }
+        }
+      }
+    },
+    "Last 90 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 ngày qua"
+          }
+        }
+      }
+    },
+    "Last year" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Năm qua"
           }
         }
       }
@@ -982,6 +1374,16 @@
         }
       }
     },
+    "No checks in this period." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có lượt kiểm tra nào trong khoảng này."
+          }
+        }
+      }
+    },
     "No device with a known MAC address" : {
       "localizations" : {
         "vi" : {
@@ -1072,6 +1474,16 @@
         }
       }
     },
+    "Now" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bây giờ"
+          }
+        }
+      }
+    },
     "One NAT: the router has a public address" : {
       "localizations" : {
         "vi" : {
@@ -1138,6 +1550,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khác…"
+          }
+        }
+      }
+    },
+    "Period" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khoảng thời gian"
           }
         }
       }
@@ -1288,6 +1710,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Header phản hồi"
+          }
+        }
+      }
+    },
+    "Show All %lld" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện cả %lld"
           }
         }
       }
@@ -1508,6 +1940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bắt tay TLS"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hôm nay"
           }
         }
       }
@@ -1986,6 +2428,86 @@
         }
       }
     },
+    "watched %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "theo dõi %@"
+          }
+        }
+      }
+    },
+    "Watched %lld%%" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%%"
+          }
+        }
+      }
+    },
+    "Watched %lld%% of the last 24 hours" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%% của 24 giờ qua"
+          }
+        }
+      }
+    },
+    "Watched %lld%% of the last 30 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%% của 30 ngày qua"
+          }
+        }
+      }
+    },
+    "Watched %lld%% of the last 7 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%% của 7 ngày qua"
+          }
+        }
+      }
+    },
+    "Watched %lld%% of the last 90 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%% của 90 ngày qua"
+          }
+        }
+      }
+    },
+    "Watched %lld%% of the last year" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được %lld%% của năm qua"
+          }
+        }
+      }
+    },
+    "Watching since %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi từ %@"
+          }
+        }
+      }
+    },
     "Well-known services" : {
       "localizations" : {
         "vi" : {
@@ -2119,16 +2641,6 @@
     "—" : {
       "comment" : "A placeholder text that indicates that the load average is not available.",
       "isCommentAutoGenerated" : true
-    },
-    "(%lld ok)" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(%lld thành công)"
-          }
-        }
-      }
     },
     "/etc/nginx/sites-available/default" : {
       "comment" : "The default path for the Nginx config editor.",
@@ -3370,16 +3882,6 @@
         }
       }
     },
-    "Incidents (7d)" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sự cố (7 ngày)"
-          }
-        }
-      }
-    },
     "Indefinitely" : {
       "localizations" : {
         "vi" : {
@@ -3692,16 +4194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thông số trên Overlay"
-          }
-        }
-      }
-    },
-    "p50 %lldms · p95 %lldms" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "p50 %lldms · p95 %lldms"
           }
         }
       }
@@ -4538,16 +5030,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thời gian hoạt động"
-          }
-        }
-      }
-    },
-    "Uptime (7d)" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoạt động (7 ngày)"
           }
         }
       }

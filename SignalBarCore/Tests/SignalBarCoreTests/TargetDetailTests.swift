@@ -26,12 +26,13 @@ import Testing
         now.addingTimeInterval(Double(-minutesAgo * 60))
     }
 
-    private func detail(day: DateInterval? = nil) throws -> TargetDetail {
-        try #require(try repo.detail(targetId: id, day: day ?? DateInterval(start: date(60), end: now)))
+    private func detail(_ range: HistoryRange = .day, day: DateInterval? = nil) throws -> TargetDetail {
+        while try UptimeLedger(dbQueue: repo.dbQueue).advance(timeZone: .current) > 0 {}
+        return try #require(try repo.detail(targetId: id, range: range, day: day ?? DateInterval(start: date(60), end: now), now: now))
     }
 
-    private func isSame(_ a: Date?, _ b: Date) -> Bool {
-        a.map { abs($0.timeIntervalSince(b)) < 0.01 } ?? false
+    private func isSame(_ a: Date?, _ b: Date, within secs: Double = 0.01) -> Bool {
+        a.map { abs($0.timeIntervalSince(b)) <= secs } ?? false
     }
 
     @Test func theDayIsReadWholeHoweverManyChecksCameAfterIt() throws {
@@ -44,63 +45,35 @@ import Testing
         #expect(isSame(checks.last?.checkedAt, date(2_900)))
     }
 
-    @Test func theChartCoversAFullDayOfAFrequentCheck() throws {
+    @Test func theLastDayHasEveryCheckOfAFrequentDomain() throws {
         try check(minutesAgo: Array(1...3_000))
-        #expect((1_439...1_440).contains(try detail().history.count))
+        let detail = try detail()
+        #expect((1_439...1_440).contains(detail.lastDay.count))
+        #expect(detail.timeline?.slots.reduce(0) { $0 + $1.checks } ?? 0 >= 1_420)
+        #expect(detail.history.days.isEmpty)
     }
 
-    /// A Mac that slept for days, or a domain checked every hour, still has a chart.
-    @Test func theChartKeepsTheLatestChecksWhenADayHasFewer() throws {
-        try check(minutesAgo: (1...600).map { $0 * 60 })
-        #expect(try detail().history.count == 500)
-    }
-
-    @Test func incidentsCoverSevenDaysHoweverManyChecksCameAfterThem() throws {
+    /// 90 days of single checks would be 130,000 rows.
+    @Test func aLongerRangeReadsDaysAndNotSingleChecks() throws {
         try check(minutesAgo: Array(1...3_000))
-        try check(minutesAgo: [3_002, 3_003], success: false, error: "timeout")
-        try check(minutesAgo: [3_004])
-        // Over before the seven days began.
-        try check(minutesAgo: [8 * 1_440], success: false)
-        try check(minutesAgo: [8 * 1_440 - 1])
-
-        let incidents = try detail().incidents
-        #expect(incidents.count == 1)
-        #expect(isSame(incidents.first?.startedAt, date(3_003)))
-        #expect(isSame(incidents.first?.endedAt, date(3_000)))
-        #expect(incidents.first?.errorMessage == "timeout")
-    }
-
-    @Test func incidentsAreNewestFirstAndTheOngoingOneHasNoEnd() throws {
-        try check(minutesAgo: [1, 2], success: false, error: "refused")
-        try check(minutesAgo: [3])
-        try check(minutesAgo: [4], success: false, error: "timeout")
-        try check(minutesAgo: [5])
-
-        let incidents = try detail().incidents
-        #expect(incidents.map(\.errorMessage) == ["refused", "timeout"])
-        #expect(isSame(incidents[0].startedAt, date(2)))
-        #expect(incidents[0].endedAt == nil)
-        #expect(isSame(incidents[1].endedAt, date(3)))
+        let detail = try detail(.week)
+        #expect(detail.lastDay.isEmpty && detail.timeline == nil)
+        #expect((3...4).contains(detail.history.days.count))
+        #expect(detail.history.days.reduce(0) { $0 + $1.checks } == 3_000)
+        #expect(detail.firstDay == detail.history.days.first?.day)
     }
 
     /// Down for nine days is not down for seven.
-    @Test func anOutageOlderThanSevenDaysKeepsItsRealStart() throws {
+    @Test func anOutageOlderThanTheRangeKeepsItsRealStart() throws {
         try check(minutesAgo: [10 * 1_440])
         try check(minutesAgo: [9 * 1_440], success: false, error: "dns")
         try check(minutesAgo: [8 * 1_440, 6 * 1_440, 60], success: false, error: "timeout")
 
-        let incidents = try detail().incidents
+        let incidents = try detail(.week).history.incidents
         #expect(incidents.count == 1)
-        #expect(isSame(incidents.first?.startedAt, date(9 * 1_440)))
+        #expect(isSame(incidents.first.map { Date(timeIntervalSince1970: Double($0.startedAt)) }, date(9 * 1_440), within: 1))
         #expect(incidents.first?.errorMessage == "dns")
         #expect(incidents.first?.endedAt == nil)
-    }
-
-    /// Paused, or this Mac was off: the last thing known is that it was down.
-    @Test func anOutageWithNoCheckInSevenDaysIsStillShown() throws {
-        try check(minutesAgo: [10 * 1_440])
-        try check(minutesAgo: [9 * 1_440], success: false)
-        #expect(try detail().incidents.count == 1)
     }
 
     @Test func anotherDomainsChecksStayOut() throws {
@@ -110,6 +83,6 @@ import Testing
             try result.insert(db)
         }
         let mine = try detail()
-        #expect(mine.incidents.isEmpty && mine.history.isEmpty && mine.dayHistory.isEmpty)
+        #expect(mine.history.incidents.isEmpty && mine.lastDay.isEmpty && mine.dayHistory.isEmpty)
     }
 }

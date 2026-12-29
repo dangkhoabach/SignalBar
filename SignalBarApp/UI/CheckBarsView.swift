@@ -48,19 +48,7 @@ struct CheckBars: View {
             }
             .overlay(alignment: .topLeading) {
                 if showsReadout, let hovered, day.slots.indices.contains(hovered) {
-                    // Above the bars, centred on its own. An offset: alignment
-                    // guides set inside an `if` never reach the overlay, and
-                    // the text then lay across the bars.
-                    let center = (CGFloat(hovered) + 0.5) * step
-                    readout(day, hovered)
-                        .fixedSize()
-                        .visualEffect { label, proxy in
-                            label.offset(
-                                x: min(max(center - proxy.size.width / 2, 0), max(available - proxy.size.width, 0)).rounded(),
-                                y: -proxy.size.height - 2
-                            )
-                        }
-                        .allowsHitTesting(false)
+                    readout(day, hovered).barReadout(center: (CGFloat(hovered) + 0.5) * step, available: available)
                 }
             }
             .onContinuousHover { phase in

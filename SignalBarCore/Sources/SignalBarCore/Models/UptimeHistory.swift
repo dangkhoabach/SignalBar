@@ -35,6 +35,14 @@ public struct RangeSummary: Equatable, Sendable {
     /// How long the range is for this domain: a younger one has less of it.
     public var spanSecs = 0
 
+    public init(upSecs: Int = 0, downSecs: Int = 0, unreachable: Int = 0, averageMs: Int? = nil, spanSecs: Int = 0) {
+        self.upSecs = upSecs
+        self.downSecs = downSecs
+        self.unreachable = unreachable
+        self.averageMs = averageMs
+        self.spanSecs = spanSecs
+    }
+
     /// Rounded down to two decimals, so 100 means not a second down; `nil`
     /// when nothing was watched.
     public var uptimePercent: Double? {
