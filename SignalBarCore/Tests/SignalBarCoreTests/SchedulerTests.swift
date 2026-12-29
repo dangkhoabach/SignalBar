@@ -674,6 +674,21 @@ private actor GatedRemoteStatsProvider: RemoteStatsProviding {
         #expect(await sender.callCount == 2)
     }
 
+    /// Runs beside the tick, so it is waited for here.
+    @Test func aTickAddsItsChecksToTheHistory() async throws {
+        let app = try makeDatabase()
+        _ = try TargetRepository(dbQueue: app.dbQueue).add(NewTargetInput(name: "Unreachable", url: "https://this-host-does-not-exist.invalid"))
+        let scheduler = Scheduler(dbQueue: app.dbQueue, notifier: RecordingNotifier(), reportSender: RecordingReportSender())
+        await scheduler.tick()
+
+        var checks: Int?
+        for _ in 0..<200 where checks == nil {
+            try await Task.sleep(for: .milliseconds(10))
+            checks = try await app.dbQueue.read { try Int.fetchOne($0, sql: "SELECT checks FROM uptime_days") }
+        }
+        #expect(checks == 1)
+    }
+
     @Test func startAndStopDoNotCrash() async throws {
         let app = try makeDatabase()
         let scheduler = Scheduler(dbQueue: app.dbQueue, notifier: RecordingNotifier(), reportSender: RecordingReportSender())

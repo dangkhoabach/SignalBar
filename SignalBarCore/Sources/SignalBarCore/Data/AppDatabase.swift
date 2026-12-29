@@ -403,6 +403,57 @@ public struct AppDatabase: Sendable {
             try db.addColumnIfMissing(table: "targets", column: "alerts_muted", type: "INTEGER NOT NULL DEFAULT 0")
         }
 
+        // Uptime history, kept by `UptimeLedger`. Only the tables: adding up
+        // the checks that are already there runs in the background, or the app
+        // would take seconds to open after the update. Times are whole seconds
+        // since 1970, `day` is this Mac's calendar day as a number (20261229).
+        // Immediate, because the default looks up the domain of every check
+        // afterwards: 1.6 seconds with six million of them, for new tables.
+        migrator.registerMigration("v9_uptimeHistory", foreignKeyChecks: .immediate) { db in
+            try db.execute(sql: """
+                CREATE TABLE uptime_days (
+                    target_id INTEGER NOT NULL REFERENCES targets(id) ON DELETE CASCADE,
+                    day INTEGER NOT NULL,
+                    up_secs INTEGER NOT NULL DEFAULT 0,
+                    down_secs INTEGER NOT NULL DEFAULT 0,
+                    checks INTEGER NOT NULL DEFAULT 0,
+                    failures INTEGER NOT NULL DEFAULT 0,
+                    -- Checks made while this Mac had no connection.
+                    unreachable INTEGER NOT NULL DEFAULT 0,
+                    -- Response times of the checks that succeeded, added up.
+                    ok_ms_sum INTEGER NOT NULL DEFAULT 0,
+                    p50_ms INTEGER,
+                    p95_ms INTEGER,
+                    -- The day is over and its percentiles were filled in.
+                    closed INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (target_id, day)
+                ) WITHOUT ROWID;
+                CREATE INDEX idx_uptime_days_open ON uptime_days(day) WHERE closed = 0;
+
+                CREATE TABLE incidents (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    target_id INTEGER NOT NULL REFERENCES targets(id) ON DELETE CASCADE,
+                    started_at INTEGER NOT NULL,
+                    last_failed_at INTEGER NOT NULL,
+                    -- NULL while the domain is still down.
+                    ended_at INTEGER,
+                    down_secs INTEGER NOT NULL DEFAULT 0,
+                    failed_checks INTEGER NOT NULL DEFAULT 0,
+                    error_message TEXT
+                );
+                CREATE INDEX idx_incidents_target_time ON incidents(target_id, started_at DESC);
+
+                -- Where each domain's sums stand after its latest check.
+                CREATE TABLE uptime_ledger (
+                    target_id INTEGER PRIMARY KEY REFERENCES targets(id) ON DELETE CASCADE,
+                    checked_at INTEGER NOT NULL,
+                    state INTEGER NOT NULL,
+                    counted_to INTEGER NOT NULL,
+                    open_incident_id INTEGER REFERENCES incidents(id) ON DELETE SET NULL
+                );
+                """)
+        }
+
         return migrator
     }
 }

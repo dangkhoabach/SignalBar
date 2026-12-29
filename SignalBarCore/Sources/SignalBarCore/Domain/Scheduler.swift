@@ -34,6 +34,7 @@ public actor Scheduler {
     private let targetRepo: TargetRepository
     private let settingsRepo: SettingsRepository
     private let stateStore: SchedulerStateStore
+    private let ledger: UptimeLedger
     private let notifier: NotificationSending
     private let reportSender: ReportSending
     private let webhookSender: AlertWebhookSending
@@ -43,6 +44,7 @@ public actor Scheduler {
     private let firewallState: FirewallStateRepository
 
     private var loopTask: Task<Void, Never>?
+    private var historyTask: Task<Void, Never>?
     /// Guards `tick()` against re-entering while a previous run is suspended
     /// — see the comment on `tick()` itself.
     private var tickInFlight = false
@@ -68,6 +70,7 @@ public actor Scheduler {
         self.targetRepo = TargetRepository(dbQueue: dbQueue)
         self.settingsRepo = SettingsRepository(dbQueue: dbQueue)
         self.stateStore = SchedulerStateStore(dbQueue: dbQueue)
+        self.ledger = UptimeLedger(dbQueue: dbQueue)
         self.notifier = notifier
         self.reportSender = reportSender
         self.webhookSender = webhookSender ?? WebhookAlertSender(dbQueue: dbQueue)
@@ -90,6 +93,7 @@ public actor Scheduler {
     public func stop() {
         loopTask?.cancel()
         loopTask = nil
+        historyTask?.cancel()
     }
 
     /// Runs one cycle immediately — used both by the periodic loop and by the
@@ -116,9 +120,9 @@ public actor Scheduler {
 
         do {
             try await runHTTPChecks()
+            updateHistory()
             try await runExpiryChecks()
             try await maybeSendReport()
-            try stateStore.cleanupHistoryIfDue(retentionDays: try settingsRepo.load().historyRetentionDays)
             await checkRemoteServerAlertsIfDue()
             await checkFirewallsIfDue()
         } catch {
@@ -127,6 +131,30 @@ public actor Scheduler {
             print("Scheduler tick error: \(error)")
         }
     }
+
+    // MARK: - History
+
+    /// Adds the new checks to the uptime history, then deletes what is past
+    /// its time. Beside the tick, not in it: the first run after an update
+    /// adds up months of checks, and no check should wait for that.
+    private func updateHistory() {
+        guard historyTask == nil else { return }
+        historyTask = Task.detached { [weak self, ledger, stateStore, settingsRepo] in
+            do {
+                try await ledger.catchUp()
+                let settings = try settingsRepo.load()
+                try stateStore.cleanupHistoryIfDue(
+                    retentionDays: settings.historyRetentionDays, summaryDays: settings.historySummaryDays
+                )
+            } catch is CancellationError {
+            } catch {
+                print("Uptime history error: \(error)")
+            }
+            await self?.historyUpdated()
+        }
+    }
+
+    private func historyUpdated() { historyTask = nil }
 
     // MARK: - HTTP checks
 
@@ -144,6 +172,7 @@ public actor Scheduler {
               !targets.isEmpty
         else { return }
         try? await runHTTPChecks(on: targets)
+        updateHistory()
     }
 
     private func runHTTPChecks(on targets: [Target]) async throws {

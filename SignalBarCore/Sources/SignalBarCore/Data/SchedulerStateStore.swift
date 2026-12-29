@@ -12,17 +12,32 @@ public struct SchedulerStateStore: Sendable {
         self.dbQueue = dbQueue
     }
 
-    /// Deletes `check_results` older than `retentionDays`, at most once per
+    /// Deletes `check_results` older than `retentionDays`, and the daily
+    /// summaries and incidents older than `summaryDays`, at most once per
     /// calendar day (guarded by a stored last-run date) — mirrors
-    /// `maybe_cleanup_history`. No-op if `retentionDays <= 0` (keep forever).
-    public func cleanupHistoryIfDue(retentionDays: Int, today: Date = Date()) throws {
-        guard retentionDays > 0 else { return }
+    /// `maybe_cleanup_history`. Either one is kept forever if it is <= 0.
+    ///
+    /// A check the uptime history has not counted yet stays, however old:
+    /// once deleted, its day could never be added up.
+    public func cleanupHistoryIfDue(retentionDays: Int, summaryDays: Int, today: Date = Date()) throws {
+        guard retentionDays > 0 || summaryDays > 0 else { return }
         try dbQueue.write { db in
             let todayString = Self.dayFormatter.string(from: today)
             let lastCleanup = try AppSettingsStore.get(db, key: "last_history_cleanup_date", default: "")
             guard lastCleanup != todayString else { return }
 
-            try db.execute(sql: "DELETE FROM check_results WHERE checked_at < datetime('now', ?)", arguments: ["-\(retentionDays) day"])
+            if retentionDays > 0 {
+                try db.execute(
+                    sql: "DELETE FROM check_results WHERE checked_at < datetime('now', ?) AND id <= ?",
+                    arguments: ["-\(retentionDays) day", UptimeLedger.through(db)]
+                )
+            }
+            if summaryDays > 0 {
+                let oldest = Int(today.timeIntervalSince1970) - summaryDays * 86_400
+                var days = CalendarDays(timeZone: .current)
+                try db.execute(sql: "DELETE FROM uptime_days WHERE day < ?", arguments: [days.day(of: oldest).key])
+                try db.execute(sql: "DELETE FROM incidents WHERE ended_at < ?", arguments: [oldest])
+            }
             try AppSettingsStore.set(db, key: "last_history_cleanup_date", value: todayString)
         }
     }

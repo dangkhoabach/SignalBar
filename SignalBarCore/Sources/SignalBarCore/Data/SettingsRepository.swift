@@ -28,6 +28,9 @@ public struct AppSettings: Equatable, Sendable {
     public var domainAlertThresholdDays: Int
     /// How long check_results history is kept before being pruned; 0 = keep forever.
     public var historyRetentionDays: Int
+    /// The same for the daily summaries and incidents made from them, which
+    /// take a hundredth of the space.
+    public var historySummaryDays: Int = 400
     /// Default HTTP re-check interval (seconds) used to pre-fill new targets'
     /// own `checkIntervalSecs` — each target can still override it individually.
     public var httpCheckIntervalSecs: Int
@@ -118,6 +121,7 @@ public struct SettingsRepository: Sendable {
             sslAlertThresholdDays: try int("ssl_alert_threshold_days", d.sslAlertThresholdDays),
             domainAlertThresholdDays: try int("domain_alert_threshold_days", d.domainAlertThresholdDays),
             historyRetentionDays: try int("history_retention_days", d.historyRetentionDays),
+            historySummaryDays: try int("history_summary_days", d.historySummaryDays),
             httpCheckIntervalSecs: try int("http_check_interval_secs", d.httpCheckIntervalSecs),
             webhookEnabled: try AppSettingsStore.get(db, key: "webhook_enabled", default: "0") == "1",
             webhookURL: try AppSettingsStore.get(db, key: "webhook_url", default: d.webhookURL),
@@ -154,6 +158,7 @@ public struct SettingsRepository: Sendable {
             try AppSettingsStore.set(db, key: "ssl_alert_threshold_days", value: String(settings.sslAlertThresholdDays))
             try AppSettingsStore.set(db, key: "domain_alert_threshold_days", value: String(settings.domainAlertThresholdDays))
             try AppSettingsStore.set(db, key: "history_retention_days", value: String(settings.historyRetentionDays))
+            try AppSettingsStore.set(db, key: "history_summary_days", value: String(settings.historySummaryDays))
             try AppSettingsStore.set(db, key: "http_check_interval_secs", value: String(settings.httpCheckIntervalSecs))
             try AppSettingsStore.set(db, key: "webhook_enabled", value: settings.webhookEnabled ? "1" : "0")
             try AppSettingsStore.set(db, key: "webhook_url", value: settings.webhookURL)

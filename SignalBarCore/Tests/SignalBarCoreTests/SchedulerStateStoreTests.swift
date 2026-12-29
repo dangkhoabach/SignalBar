@@ -20,7 +20,7 @@ import Testing
 
     @Test func cleanupIsNoOpWhenRetentionDisabled() throws {
         let store = try makeStore()
-        try store.cleanupHistoryIfDue(retentionDays: 0)
+        try store.cleanupHistoryIfDue(retentionDays: 0, summaryDays: 0)
         // No crash / no-op is the whole point here; nothing else to assert
         // without a target+check_results fixture.
     }
@@ -38,14 +38,15 @@ import Testing
             try recent.insert(db)
         }
 
-        try store.cleanupHistoryIfDue(retentionDays: 90)
+        try UptimeLedger(dbQueue: app.dbQueue).advance()
+        try store.cleanupHistoryIfDue(retentionDays: 90, summaryDays: 400)
         let remaining = try app.dbQueue.read { db in try CheckResult.fetchCount(db) }
         #expect(remaining == 1)
 
         // Second call same day: guarded, must not touch anything further
         // (nothing left old enough to delete anyway, but this also proves
         // the guard doesn't throw/misbehave on a second same-day call).
-        try store.cleanupHistoryIfDue(retentionDays: 90)
+        try store.cleanupHistoryIfDue(retentionDays: 90, summaryDays: 400)
         let stillRemaining = try app.dbQueue.read { db in try CheckResult.fetchCount(db) }
         #expect(stillRemaining == 1)
     }

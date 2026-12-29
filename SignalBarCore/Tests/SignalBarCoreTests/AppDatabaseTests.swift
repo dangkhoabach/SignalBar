@@ -42,6 +42,33 @@ import Testing
         #expect(try repo.dayTimelines()[1]?.slots.reduce(0) { $0 + $1.checks } == 2)
     }
 
+    /// The history starts empty; adding up what is there is not the migration's work.
+    @Test func addingTheUptimeHistoryKeepsWhatIsThere() throws {
+        let queue = try DatabaseQueue()
+        try AppDatabase.migrator.migrate(queue, upTo: "v8_targetMute")
+        try queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO targets (id, name, url) VALUES (1, 'A', 'https://a.example.com');
+                INSERT INTO check_results (target_id, checked_at, success, response_time_ms) VALUES (1, datetime('now', '-1 hour'), 1, 40), (1, datetime('now'), 0, 0);
+                """)
+        }
+
+        _ = try AppDatabase(inMemory: queue)
+
+        for (table, rows) in [("check_results", 2), ("uptime_days", 0), ("incidents", 0), ("uptime_ledger", 0)] {
+            #expect(try queue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM \(table)") } == rows)
+        }
+    }
+
+    /// Going back to an older version: it must open what the newer one left.
+    @Test func aDatabaseOfANewerVersionStillOpens() throws {
+        let queue = try DatabaseQueue()
+        _ = try AppDatabase(inMemory: queue)
+        try queue.write { try $0.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v999_later')") }
+        let app = try AppDatabase(inMemory: queue)
+        #expect(try TargetRepository(dbQueue: app.dbQueue).list().isEmpty)
+    }
+
     @Test func migratesExistingTauriSchema() throws {
         let queue = try DatabaseQueue()
         try queue.write { db in

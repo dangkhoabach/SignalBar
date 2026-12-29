@@ -27,10 +27,11 @@ public enum LatencyStatistics {
     /// Returns `nil` when nothing succeeded, since there is no latency to
     /// report rather than a latency of zero.
     public static func percentiles(of results: [CheckResult]) -> LatencyPercentiles? {
-        let samples = results
-            .filter(\.success)
-            .compactMap(\.responseTimeMs)
-            .sorted()
+        percentiles(ofSamples: results.filter(\.success).compactMap(\.responseTimeMs))
+    }
+
+    static func percentiles(ofSamples unsorted: [Int]) -> LatencyPercentiles? {
+        let samples = unsorted.sorted()
         guard !samples.isEmpty else { return nil }
 
         return LatencyPercentiles(
