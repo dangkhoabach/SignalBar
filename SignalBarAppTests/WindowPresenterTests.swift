@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 @testable import SignalBar
 
@@ -69,5 +70,26 @@ import Testing
             try await Task.sleep(for: .milliseconds(50))
         }
         #expect(shown())
+    }
+}
+
+/// Return still presses the main button through its own style.
+@MainActor
+@Suite struct MainButtonTests {
+    @Test(arguments: [true, false])
+    func returnPressesTheMainButton(isEnabled: Bool) async throws {
+        var presses = 0
+        let button = Button("Run") { presses += 1 }.mainButton().keyboardShortcut(.defaultAction).disabled(!isEnabled)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: button)
+        window.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        _ = window.performKeyEquivalent(with: key)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(presses == (isEnabled ? 1 : 0))
+        window.close()
     }
 }

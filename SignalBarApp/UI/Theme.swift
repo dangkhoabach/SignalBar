@@ -53,6 +53,29 @@ extension Color {
     }
 }
 
+private struct MainButtonStyle: PrimitiveButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlActiveState) private var activeState
+
+    func makeBody(configuration: Configuration) -> some View {
+        let button = Button(role: configuration.role, action: configuration.trigger) {
+            // Behind another window macOS takes the accent away and greys the
+            // label on top of that, down to 2:1. The grey surface alone says it.
+            if isEnabled, activeState == .inactive {
+                configuration.label.foregroundStyle(Color.primary)
+            } else {
+                configuration.label
+            }
+        }
+        .tint(Theme.accentFill)
+        if #available(macOS 26, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
 /// A `GroupBox` as a card: its title above, its content on the card.
 struct CardGroupBoxStyle: GroupBoxStyle {
     @Environment(\.redactionReasons) private var redaction
@@ -95,14 +118,7 @@ extension View {
     }
 
     /// The one main button of a screen.
-    @ViewBuilder
-    func mainButton() -> some View {
-        if #available(macOS 26, *) {
-            buttonStyle(.glassProminent).tint(Theme.accentFill)
-        } else {
-            buttonStyle(.borderedProminent).tint(Theme.accentFill)
-        }
-    }
+    func mainButton() -> some View { buttonStyle(MainButtonStyle()) }
 
     /// The page colour behind a list, form or table instead of the system's.
     func themedPage() -> some View {
