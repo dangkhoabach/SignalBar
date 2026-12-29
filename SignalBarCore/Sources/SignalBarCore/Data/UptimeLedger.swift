@@ -181,7 +181,7 @@ struct UptimeLedger: Sendable {
         try dbQueue.read { db in try Self.usedTimeZone(db) }
     }
 
-    private static func usedTimeZone(_ db: Database) throws -> String? {
+    static func usedTimeZone(_ db: Database) throws -> String? {
         let used = try AppSettingsStore.get(db, key: timeZoneKey, default: "")
         return used.isEmpty ? nil : used
     }
@@ -206,14 +206,14 @@ struct UptimeLedger: Sendable {
         return checks
     }
 
-    private static let offlineMessage = CheckFailure.offline.message
+    static let offlineMessage = CheckFailure.offline.message
 
-    private static func reaches(_ db: Database) throws -> [Int64: Int] {
+    static func reaches(_ db: Database) throws -> [Int64: Int] {
         let rows = try Row.fetchAll(db, sql: "SELECT id, check_interval_secs FROM targets")
         return Dictionary(uniqueKeysWithValues: rows.map { ($0[0] as Int64, UptimeTally.reach(intervalSecs: $0[1])) })
     }
 
-    private static func states(_ db: Database) throws -> [Int64: LedgerState] {
+    static func states(_ db: Database) throws -> [Int64: LedgerState] {
         let rows = try Row.fetchAll(db, sql: """
             SELECT l.target_id, l.checked_at, l.state, l.counted_to,
                    i.id, i.started_at, i.last_failed_at, i.down_secs, i.failed_checks, i.error_message

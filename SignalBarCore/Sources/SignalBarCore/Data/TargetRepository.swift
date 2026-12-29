@@ -210,18 +210,14 @@ public struct TargetRepository: Sendable {
 
     // MARK: - Read models
 
-    public func uptimePercent(targetId: Int64, sinceModifier: String) throws -> Double? {
-        try dbQueue.read { db in
-            try Double.fetchOne(
-                db,
-                sql: "SELECT AVG(success) * 100.0 FROM check_results WHERE target_id = ? AND checked_at >= datetime('now', ?)",
-                arguments: [targetId, sinceModifier]
-            )
-        }
-    }
-
     public func overview() throws -> [TargetOverview] {
         try dbQueue.read { db in try Self.overview(db) }
+    }
+
+    /// `overview()` without the uptime, which is nearly all of its cost: for
+    /// the menu bar, which only asks what is up now, every few seconds.
+    public func currentStatus() throws -> [TargetOverview] {
+        try dbQueue.read { db in try Self.overview(db, withUptime: false) }
     }
 
     /// Reactive counterpart of `overview()` — emits a fresh snapshot whenever
@@ -245,7 +241,7 @@ public struct TargetRepository: Sendable {
     ///
     /// `internal` rather than `private` only so the query-count test can call
     /// it directly; the app still reaches it through `observeOverview`.
-    static func overview(_ db: Database) throws -> [TargetOverview] {
+    static func overview(_ db: Database, withUptime: Bool = true) throws -> [TargetOverview] {
         let targets = try Target.order(sql: "sort_order ASC, created_at ASC").fetchAll(db)
         guard !targets.isEmpty else { return [] }
 
@@ -259,7 +255,7 @@ public struct TargetRepository: Sendable {
         let domainStatuses = Dictionary(
             try DomainStatus.fetchAll(db).map { ($0.targetId, $0) }, uniquingKeysWith: { first, _ in first }
         )
-        let uptimes = try uptime24hByTarget(db)
+        let uptimes = withUptime ? try HistoryRepository.lastDay(db, now: Date()) : [:]
 
         return targets.map { target in
             let id = target.id
@@ -268,49 +264,21 @@ public struct TargetRepository: Sendable {
                 latestCheck: id.flatMap { latestChecks[$0] },
                 sslStatus: id.flatMap { sslStatuses[$0] },
                 domainStatus: id.flatMap { domainStatuses[$0] },
-                uptime24hPct: id.flatMap { uptimes[$0] }
+                uptime24hPct: id.flatMap { uptimes[$0] }.flatMap { RangeSummary($0).uptimePercent }
             )
         }
     }
 
-    /// Most recent check per target, served by `idx_check_results_target_time`.
+    /// Most recent check per target: one step into `idx_check_results_target_time`
+    /// each, however long the history. Of two at the same moment, the one
+    /// saved last is the current one.
     private static func latestCheckByTarget(_ db: Database) throws -> [Int64: CheckResult] {
         let rows = try CheckResult.fetchAll(db, sql: """
-            SELECT cr.* FROM check_results cr
-            JOIN (
-                SELECT target_id, MAX(checked_at) AS max_checked
-                FROM check_results GROUP BY target_id
-            ) m ON cr.target_id = m.target_id AND cr.checked_at = m.max_checked
+            SELECT c.* FROM targets t CROSS JOIN check_results c ON c.id = (
+                SELECT id FROM check_results WHERE target_id = t.id ORDER BY checked_at DESC, id DESC LIMIT 1
+            )
             """)
-
-        var latest: [Int64: CheckResult] = [:]
-        for row in rows {
-            // Two checks can share a timestamp — the column stores whole
-            // seconds — and the tie goes to the row inserted last, as the
-            // newer of two equally-timestamped results is the current one.
-            //
-            // This is a deliberate change, not preserved behaviour: the old
-            // `ORDER BY checked_at DESC ... fetchOne` left the tie to SQLite,
-            // which walked the index and returned the *older* row. Only
-            // reachable when two checks for one target land in the same
-            // second, which `checkNow` next to a scheduled tick can do.
-            if let existing = latest[row.targetId], (existing.id ?? 0) >= (row.id ?? 0) { continue }
-            latest[row.targetId] = row
-        }
-        return latest
-    }
-
-    private static func uptime24hByTarget(_ db: Database) throws -> [Int64: Double] {
-        let rows = try Row.fetchAll(db, sql: """
-            SELECT target_id, AVG(success) * 100.0 AS pct
-            FROM check_results
-            WHERE checked_at >= datetime('now', '-1 day')
-            GROUP BY target_id
-            """)
-        return Dictionary(
-            rows.map { ($0["target_id"] as Int64, $0["pct"] as Double) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0.targetId, $0) })
     }
 
     /// The last 24 hours of checks of every target, in slots of
@@ -386,14 +354,9 @@ public struct TargetRepository: Sendable {
         guard let target = try Target.fetchOne(db, key: targetId) else { return nil }
         let ssl = try SslStatus.fetchOne(db, key: targetId)
         let domain = try DomainStatus.fetchOne(db, key: targetId)
-        let uptime24h = try Double.fetchOne(
-            db, sql: "SELECT AVG(success) * 100.0 FROM check_results WHERE target_id = ? AND checked_at >= datetime('now', '-1 day')",
-            arguments: [targetId]
-        )
-        let uptime7d = try Double.fetchOne(
-            db, sql: "SELECT AVG(success) * 100.0 FROM check_results WHERE target_id = ? AND checked_at >= datetime('now', '-7 day')",
-            arguments: [targetId]
-        )
+        let now = Date()
+        let uptime24h = try HistoryRepository.histories(db, range: .day, targetId: targetId, now: now)[targetId]?.summary.uptimePercent
+        let uptime7d = try HistoryRepository.histories(db, range: .week, targetId: targetId, now: now)[targetId]?.summary.uptimePercent
         let checks = CheckResult.filter(sql: "target_id = ?", arguments: [targetId]).order(sql: "checked_at DESC")
         var history = try checks.limit(500).fetchAll(db)
         let dayAgo = Date(timeIntervalSinceNow: -86_400)
@@ -436,32 +399,6 @@ public struct TargetRepository: Sendable {
             if let firstFailure { changes.append(firstFailure) }
         }
         return changes.buildIncidents()
-    }
-
-    /// (up count, enabled count) among enabled targets, based on each
-    /// target's most recent check result — used by the menu bar summary.
-    public func uptimeSummary() throws -> (up: Int, total: Int) {
-        try dbQueue.read { db in
-            let row = try Row.fetchOne(
-                db,
-                sql: """
-                    SELECT
-                        COALESCE(SUM(CASE WHEN latest.success = 1 THEN 1 ELSE 0 END), 0) AS up,
-                        COUNT(*) AS total
-                    FROM targets t
-                    LEFT JOIN (
-                        SELECT cr.target_id, cr.success
-                        FROM check_results cr
-                        JOIN (
-                            SELECT target_id, MAX(checked_at) AS max_checked
-                            FROM check_results GROUP BY target_id
-                        ) m ON cr.target_id = m.target_id AND cr.checked_at = m.max_checked
-                    ) latest ON latest.target_id = t.id
-                    WHERE t.enabled = 1
-                    """
-            )
-            return (row?["up"] ?? 0, row?["total"] ?? 0)
-        }
     }
 
     // MARK: - Scheduling

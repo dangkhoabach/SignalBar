@@ -69,11 +69,10 @@ final class MenuBarStatusViewModel {
     }
 
     func refresh() {
-        if let targetRepo, let summary = try? targetRepo.uptimeSummary() {
-            domainsUp = summary.up
-            domainsTotal = summary.total
-        }
-        if let targetRepo, let overview = try? targetRepo.overview() {
+        if let targetRepo, let overview = try? targetRepo.currentStatus() {
+            let enabled = overview.filter(\.target.enabled)
+            domainsUp = enabled.filter { $0.latestCheck?.success == true }.count
+            domainsTotal = enabled.count
             let down = Self.down(in: overview)
             if down != downTargets { downTargets = down }
             let summary = DomainSummary(overview)

@@ -329,6 +329,9 @@ public actor Scheduler {
         // send hangs for a while.
         try stateStore.markReportAttempted()
 
+        // The report reads the history: let it take in the latest checks, or,
+        // right after an update, all of them.
+        await historyTask?.value
         let sent = await reportSender.sendReport(label: period.label, days: period.days)
         try? stateStore.recordReportOutcome(.init(at: Date(), label: period.label, sent: sent))
         guard sent else { return }

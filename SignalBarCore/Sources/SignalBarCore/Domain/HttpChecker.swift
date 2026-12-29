@@ -18,12 +18,31 @@ public enum HttpChecker {
     /// (no HTTP response at all); a legitimate wrong-status/wrong-body
     /// response is not retried since it isn't transient.
     private static let retryDelay: UInt64 = 1_000_000_000
+    /// How long the retry waits for this Mac's own network. A sleeping Mac
+    /// wakes for a few seconds many times a night, and the first check of
+    /// each time ran before Wi-Fi was back: every domain looked down at once.
+    private static let networkWait: Duration = .seconds(20)
 
     public static func check(target: Target) async -> HttpCheckOutcome {
+        await check(target: target, path: .current, networkWait: networkWait)
+    }
+
+    static func check(target: Target, path: NetworkPath, networkWait: Duration) async -> HttpCheckOutcome {
         let first = await performCheck(target: target)
         guard first.statusCode == nil else { return first }
         try? await Task.sleep(nanoseconds: retryDelay)
-        return await performCheck(target: target)
+        await path.waitUntilAvailable(limit: networkWait)
+        let second = await performCheck(target: target)
+        guard second.statusCode == nil, !second.success, !path.isAvailable(), needsNetwork(target) else { return second }
+        // Without a network the error can be any of several, a server that was
+        // not found among them. None says anything about the website.
+        return HttpCheckOutcome(success: false, statusCode: nil, responseTimeMs: second.responseTimeMs, errorMessage: CheckFailure.offline.message)
+    }
+
+    /// Everything but an address that cannot be asked at all, or one on this Mac.
+    private static func needsNetwork(_ target: Target) -> Bool {
+        guard let host = resolvedURL(for: target)?.host?.lowercased() else { return false }
+        return host != "localhost" && !host.hasSuffix(".localhost") && !host.hasPrefix("127.") && host != "::1"
     }
 
     private static func performCheck(target: Target) async -> HttpCheckOutcome {

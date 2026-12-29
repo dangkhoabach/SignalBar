@@ -19,22 +19,6 @@ struct LoggedCheck: Equatable, Sendable {
     var errorMessage: String?
 }
 
-/// A run of failed checks. Checks that said nothing, and time without checks,
-/// neither open nor close one.
-struct IncidentRecord: Equatable, Sendable {
-    /// `nil` until it is saved.
-    var id: Int64?
-    var startedAt: Int
-    var lastFailedAt: Int
-    var endedAt: Int?
-    /// The part of it that was watched, which is less than its length when
-    /// this Mac slept through some of it.
-    var downSecs = 0
-    var failedChecks = 1
-    /// Why the first check of it failed.
-    var errorMessage: String?
-}
-
 /// One domain's calendar day, summed up. What is in neither `upSecs` nor
 /// `downSecs` was not watched.
 struct DayTotals: Equatable, Sendable {
@@ -167,6 +151,14 @@ struct UptimeTally: Sendable {
         }
         days[Day(targetID: target, key: calendar.day(of: check.time).key), default: DayTotals()] += totals
         states[target] = LedgerState(checkedAt: check.time, state: check.state, countedTo: countedTo, openIncident: incident)
+    }
+
+    /// Counts what the latest check of a domain says about the time since.
+    mutating func extend(_ target: Int64, until time: Int, reach: Int) {
+        guard let last = states[target], let span = Self.span(of: last, until: time, reach: reach) else { return }
+        count(span, as: last.state, target: target)
+        if last.state == .down { states[target]?.openIncident?.downSecs += span.count }
+        states[target]?.countedTo = span.upperBound
     }
 
     /// Splits a span at every midnight in it.

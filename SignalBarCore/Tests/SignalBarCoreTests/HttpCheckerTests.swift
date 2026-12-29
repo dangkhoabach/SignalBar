@@ -35,6 +35,50 @@ import Testing
         #expect(outcome.errorMessage != nil)
     }
 
+    // MARK: - Without a network
+
+    private static let noNetwork = NetworkPath { false }
+
+    @Test func aFailureWithoutANetworkSaysNothingAboutTheWebsite() async {
+        let target = target(url: "https://this-host-does-not-exist.invalid")
+        let offline = await HttpChecker.check(target: target, path: Self.noNetwork, networkWait: .zero)
+        #expect(offline.errorMessage == CheckFailure.offline.message)
+        #expect(offline.statusCode == nil && !offline.success)
+        let online = await HttpChecker.check(target: target, path: NetworkPath { true }, networkWait: .zero)
+        #expect(online.errorMessage != CheckFailure.offline.message)
+    }
+
+    /// This Mac answers for itself, with or without a network, and an address
+    /// that is not one is wrong either way.
+    @Test(arguments: ["http://127.0.0.1:1/", "http://localhost:1/", "http://[::1]:1/", ""])
+    func whatNeedsNoNetworkKeepsItsOwnReason(url: String) async {
+        let outcome = await HttpChecker.check(target: target(url: url), path: Self.noNetwork, networkWait: .zero)
+        #expect(!outcome.success)
+        #expect(outcome.errorMessage != CheckFailure.offline.message)
+    }
+
+    /// As on waking: the first try comes before the network, the second after.
+    @Test func theSecondTryWaitsForTheNetwork() async throws {
+        let server = try CountingServer()
+        let port = try await server.start()
+        let start = ContinuousClock.now
+        let path = NetworkPath { ContinuousClock.now - start > .seconds(2) }
+        let refused = await HttpChecker.check(target: target(url: "http://127.0.0.1:1/"), path: path, networkWait: .seconds(20))
+        #expect(!refused.success)
+        #expect((2.0..<4.0).contains((ContinuousClock.now - start) / .seconds(1)))
+
+        // A check that succeeds never asks about the network.
+        let answered = ContinuousClock.now
+        #expect(await HttpChecker.check(target: target(url: "http://127.0.0.1:\(port)/"), path: Self.noNetwork, networkWait: .seconds(20)).success)
+        #expect(ContinuousClock.now - answered < .seconds(1))
+    }
+
+    @Test func theWaitForTheNetworkEnds() async {
+        let start = ContinuousClock.now
+        await Self.noNetwork.waitUntilAvailable(limit: .milliseconds(300))
+        #expect((0.3..<1.5).contains((ContinuousClock.now - start) / .seconds(1)))
+    }
+
     @Test func resolvesURLWithCustomPath() {
         let a = HttpChecker.resolvedURL(for: target(url: "https://example.com", customPath: "/status/200"))
         let b = HttpChecker.resolvedURL(for: target(url: "https://example.com/", customPath: "status/200"))
