@@ -105,11 +105,12 @@ GitHub release is for people who find the app through the repository.
 
 Set on the project/target in `SignalBar.xcodeproj` (open it in Xcode to change):
 
-- **Sparkle is pinned to an exact version** (`2.10.0`) in the package reference, like the
+- **Sparkle is pinned to an exact version** (`2.11.1`) in the package reference, like the
   SSH stack in `SignalBarCore/Package.swift`: this is the update framework, and an open
-  range let a routine build move it from 2.9.6 to 2.10.0 with no review step. 2.10.0 is the
-  version every test and the Release build were run against before 2.1.0. Bumping is a
-  deliberate edit that comes with re-reading Sparkle's release notes.
+  range let a routine build move it from 2.9.6 to 2.10.0 with no review step. Bumping is a
+  deliberate edit that comes with re-reading Sparkle's release notes, and with updating
+  `SPARKLE_VERSION` and `SPARKLE_SHA256` in `scripts/release.sh`: the tool that signs an
+  update is the same version as the framework that checks it.
 - `SWIFT_EMIT_LOC_STRINGS = YES`: the compiler writes every SwiftUI string literal with the
   exact runtime key it will look up (an Int interpolation is `%lld`, a String is `%@`). The
   catalog was hand-written before this was on and every interpolated key used `%@`, so its

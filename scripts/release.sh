@@ -19,7 +19,7 @@ SCHEME="SignalBarApp"
 PROJECT="SignalBar.xcodeproj"
 APP_NAME="SignalBar"
 INFO_PLIST="SignalBarApp/Info.plist"
-SPARKLE_VERSION="2.6.4"
+SPARKLE_VERSION="2.11.1"
 SPARKLE_TOOLS_DIR=".sparkle-tools"
 
 command -v create-dmg >/dev/null || { echo "Error: create-dmg not found. Run: brew install create-dmg" >&2; exit 1; }
@@ -108,11 +108,15 @@ echo "==> Building (Release, ad-hoc signed, universal arm64+x86_64)"
 # ignoring the project's ARCHS setting - producing an arm64-only binary on
 # an Apple Silicon build machine, unusable on Intel Macs. The generic
 # platform destination makes it build for every arch in ARCHS instead.
+#
+# The scheme's test action makes plain builds carry code for measuring test
+# coverage too, unless the setting is turned off here.
 xcodebuild build \
   -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
   -derivedDataPath "$BUILD_DIR" \
   -destination "generic/platform=macOS" -quiet \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM=""
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+  CLANG_COVERAGE_MAPPING=NO
 
 APP_PATH="$BUILD_DIR/Build/Products/Release/$APP_NAME.app"
 
@@ -136,6 +140,14 @@ for arch in arm64 x86_64; do
   }
 done
 echo "    architectures: $ARCHS_BUILT"
+
+# Into a variable first: `grep -q` closing the pipe early makes otool exit
+# non-zero under pipefail, which would read as "none found".
+LOAD_COMMANDS=$(otool -arch all -l "$APP_PATH/Contents/MacOS/$APP_NAME")
+if grep -q 'sectname __llvm_' <<< "$LOAD_COMMANDS"; then
+  echo "Error: the build carries code for measuring test coverage." >&2
+  exit 1
+fi
 
 # One installer per chip instead of the universal build: each holds only its own code, about
 # half the download, and goes up as its own platform at admin.dangkhoabach.vn, "macOS (Apple
@@ -169,9 +181,9 @@ thin_app() {
 #
 # Cached per version: the old guard was "is sign_update present", which meant
 # bumping SPARKLE_VERSION silently kept signing with the previous release's
-# tools. Checksum for 2.6.4 confirmed against a fresh download from the
-# project's GitHub release; update both together when bumping.
-SPARKLE_SHA256="50612a06038abc931f16011d7903b8326a362c1074dabccb718404ce8e585f0b"
+# tools. SHA-256 of Sparkle-2.11.1.tar.xz as GitHub lists it for the release
+# asset; update both together when bumping.
+SPARKLE_SHA256="d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
 SPARKLE_TOOLS_DIR="$SPARKLE_TOOLS_DIR/$SPARKLE_VERSION"
 if [ ! -x "$SPARKLE_TOOLS_DIR/bin/sign_update" ]; then
   mkdir -p "$SPARKLE_TOOLS_DIR"
