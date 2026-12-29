@@ -1,5 +1,6 @@
-import SignalBarCore
+import Foundation
 import GRDB
+@testable import SignalBarCore
 import Testing
 @testable import SignalBar
 
@@ -8,7 +9,7 @@ import Testing
     private func makeViewModel() throws -> (OverviewViewModel, TargetRepository) {
         let app = try AppDatabase(inMemory: DatabaseQueue())
         let repo = TargetRepository(dbQueue: app.dbQueue)
-        return (OverviewViewModel(repo: repo), repo)
+        return (OverviewViewModel(repo: repo, historyRepo: HistoryRepository(dbQueue: app.dbQueue)), repo)
     }
 
     /// Covers the code-review fix: row/toolbar "Delete" now only *arms* a
@@ -87,5 +88,54 @@ import Testing
         _ = try repo.add(NewTargetInput(name: "B", url: "https://b.com"))
         try await Task.sleep(for: .milliseconds(200))
         #expect(viewModel.overviews.count == 1)
+    }
+
+    // MARK: - Ranges
+
+    private func insertChecks(_ repo: TargetRepository, targetId: Int64, daysAgo: [Int], success: Bool = true) throws {
+        try repo.dbQueue.write { db in
+            for days in daysAgo {
+                let date = Calendar.current.date(byAdding: .day, value: -days, to: Date())!
+                var result = CheckResult(targetId: targetId, checkedAt: date, success: success, responseTimeMs: success ? 100 : nil)
+                try result.insert(db)
+            }
+        }
+        while try UptimeLedger(dbQueue: repo.dbQueue).advance(timeZone: .current) > 0 {}
+    }
+
+    /// The rows go from bars to days in one step, without a blank in between.
+    @Test func aLongerRangeIsShownAtOnceAndGivesTheBarsBack() throws {
+        let (viewModel, repo) = try makeViewModel()
+        let a = try #require(try repo.add(NewTargetInput(name: "A", url: "https://a.com")).id)
+        let b = try #require(try repo.add(NewTargetInput(name: "B", url: "https://b.com")).id)
+        try insertChecks(repo, targetId: a, daysAgo: [40, 2, 0])
+        try insertChecks(repo, targetId: b, daysAgo: [2], success: false)
+        viewModel.start()
+        defer { viewModel.stop() }
+        #expect(viewModel.history == nil)
+
+        viewModel.range = .month
+        let history = try #require(viewModel.history)
+        #expect(history.cells.count == 30)
+        #expect(history.rows[a]?.cells.count { $0.watchedSecs > 0 } == 2)
+        #expect(history.rows[b]?.summary.uptimePercent == 0)
+        // Two days back one was up and the other down for as long.
+        #expect(history.cells[27].upSecs == history.rows[a]?.cells[27].upSecs)
+        #expect(history.cells[27].downSecs == history.rows[b]?.cells[27].downSecs)
+        // A single failed check is no incident.
+        #expect(history.incidents == 0)
+
+        viewModel.range = .day
+        #expect(viewModel.history == nil)
+        #expect(viewModel.timelines[a] != nil)
+    }
+
+    @Test func aYearIsOfferedOnceThereIsMoreThanNinetyDays() {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 12))!
+        #expect(!HistoryRange.available(firstDay: nil, selected: .day, now: now).contains(.year))
+        #expect(!HistoryRange.available(firstDay: 20261001, selected: .day, now: now).contains(.year))
+        #expect(HistoryRange.available(firstDay: 20260920, selected: .day, now: now).contains(.year))
+        // Chosen on another page: a picker without its own value shows nothing.
+        #expect(HistoryRange.available(firstDay: nil, selected: .year, now: now).contains(.year))
     }
 }

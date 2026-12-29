@@ -150,11 +150,7 @@ final class TargetDetailViewModel {
         return detail.history.incidents.filter { !$0.isConfirmed(threshold: detail.alertThreshold) }
     }
 
-    /// A year only once there is more than the 90 days to show.
-    var ranges: [HistoryRange] {
-        let hasMore = firstDay.map { $0 < Calendar.current.date(byAdding: .day, value: -90, to: Date()) ?? $0 } ?? false
-        return HistoryRange.allCases.filter { $0 != .year || hasMore || range == .year }
-    }
+    var ranges: [HistoryRange] { HistoryRange.available(firstDay: detail?.firstDay, selected: range) }
 
     /// The oldest day that is kept.
     var firstDay: Date? { detail?.firstDay.flatMap(Calendar.current.date(ofDayKey:)) }

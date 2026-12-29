@@ -14,6 +14,19 @@ public struct HistoryRepository: Sendable {
         try dbQueue.read { db in try Self.histories(db, range: range, targetId: targetId, now: now) }
     }
 
+    public func overview(range: HistoryRange, now: Date = Date()) throws -> OverviewHistory {
+        try dbQueue.read { db in
+            // Asked for each domain, which the key answers without a look at every day.
+            let firstDay = try Int.fetchOne(db, sql: """
+                SELECT MIN(first) FROM (SELECT (SELECT MIN(day) FROM uptime_days WHERE target_id = targets.id) AS first FROM targets)
+                """)
+            return OverviewHistory(
+                histories: range == .day ? [:] : try Self.histories(db, range: range, now: now),
+                firstDay: firstDay, alertThreshold: try SettingsRepository.load(db).failureAlertThreshold
+            )
+        }
+    }
+
     /// Emits again whenever new checks were counted.
     public func observeHistories(range: HistoryRange, targetId: Int64? = nil) -> AsyncValueObservation<[Int64: TargetHistory]> {
         ValueObservation

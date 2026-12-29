@@ -9,7 +9,7 @@ struct TargetDetailView: View {
         repo: AppDatabase.shared.map { TargetRepository(dbQueue: $0.dbQueue) },
         historyRepo: AppDatabase.shared.map { HistoryRepository(dbQueue: $0.dbQueue) }
     )
-    @AppStorage("historyRange") private var range = HistoryRange.month
+    @AppStorage(HistoryRange.storageKey) private var range = HistoryRange.day
     @State private var isShowingCalendar = false
     @State private var isShowingBriefFailures = false
     @State private var isShowingAllIncidents = false
@@ -150,7 +150,7 @@ struct TargetDetailView: View {
                     if range == .day {
                         CheckBars(timeline: detail.timeline ?? DayTimeline(endingAt: Date()))
                     } else {
-                        DayStrip(cells: viewModel.cells, summary: stripSummary(detail)) { viewModel.selectedDay = $0 }
+                        DayStrip(cells: viewModel.cells, summary: range.spoken(detail.history.summary)) { viewModel.selectedDay = $0 }
                     }
                 }
                 .frame(height: 44)
@@ -168,12 +168,6 @@ struct TargetDetailView: View {
             .padding(14)
             .cardSurface()
         }
-    }
-
-    private func stripSummary(_ detail: TargetDetail) -> Text {
-        let summary = detail.history.summary
-        guard let percent = summary.uptimePercent else { return Text("No checks in this period.") }
-        return Text("\(Text(range.title)): \(UptimeText.percent(percent)) up, down \(UptimeText.duration(summary.downSecs))")
     }
 
     private func stripNote(_ detail: TargetDetail) -> Text {

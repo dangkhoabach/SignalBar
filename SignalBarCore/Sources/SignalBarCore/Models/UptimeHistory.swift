@@ -84,3 +84,13 @@ public struct TargetHistory: Equatable, Sendable {
     /// Newest first: all that touch the range, however early they began.
     public var incidents: [IncidentRecord] = []
 }
+
+/// Every domain over a range, for a list of them.
+public struct OverviewHistory: Equatable, Sendable {
+    /// Empty for the last 24 hours, which are drawn from the checks themselves.
+    public var histories: [Int64: TargetHistory]
+    /// The oldest day that is kept for any domain, like 20261229.
+    public var firstDay: Int?
+    /// From how many failed checks on an outage is told about, and not only counted.
+    public var alertThreshold: Int
+}

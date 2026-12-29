@@ -6,6 +6,8 @@ import SwiftUI
 struct TargetRowView: View {
     let overview: TargetOverview
     let timeline: DayTimeline?
+    /// A longer range, whose days take the place of the bars.
+    let history: RangeOverview?
     let viewModel: OverviewViewModel
     /// The list's width, which decides how much room the name gets.
     let listWidth: CGFloat
@@ -13,16 +15,19 @@ struct TargetRowView: View {
     let sslWarningDays: Int
     let onViewDetails: () -> Void
 
-    @Environment(\.locale) private var locale
-
     static let height: CGFloat = 62
 
     private var status: TargetStatus { TargetStatus(overview: overview) }
     private var targetId: Int64 { overview.target.id ?? -1 }
+    private var days: RangeOverview.Row? { history?.rows[targetId] }
     private var isChecking: Bool { viewModel.checkingIds.contains(targetId) }
 
+    /// Days need more room than the bars of 24 hours; where the window has
+    /// little, they get the certificate's, which the domain's page has too.
+    private var isTight: Bool { history != nil && listWidth < 600 }
+
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: isTight ? 12 : 18) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(overview.target.name)
@@ -40,7 +45,9 @@ struct TargetRowView: View {
             .frame(width: min(max(listWidth * 0.19, 120), 230), alignment: .leading)
 
             Group {
-                if let timeline {
+                if let history, let days {
+                    DayStrip(cells: days.cells, summary: Text(verbatim: history.stripLabel))
+                } else if history == nil, let timeline {
                     CheckBars(timeline: timeline)
                 } else {
                     Color.clear.accessibilityHidden(true)
@@ -50,8 +57,10 @@ struct TargetRowView: View {
 
             VStack(alignment: .trailing, spacing: 1) {
                 latest
-                if let uptime = overview.uptime24hPct {
-                    Text(verbatim: "\(uptime.formatted(.number.precision(.fractionLength(0...1)).rounded(rule: .down).locale(locale)))%")
+                if history != nil {
+                    uptimeOfRange
+                } else if let uptime = overview.uptime24hPct {
+                    Text(verbatim: "\(uptime.formatted(.number.precision(.fractionLength(0...1)).rounded(rule: .down).locale(AppLocale.formatLocale)))%")
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
                         .help("Uptime (24h)")
                 }
@@ -59,9 +68,9 @@ struct TargetRowView: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(width: 100, alignment: .trailing)
+            .frame(width: history == nil ? 100 : 108, alignment: .trailing)
 
-            certificate.frame(width: 66, alignment: .trailing)
+            if !isTight { certificate.frame(width: 66, alignment: .trailing) }
 
             Menu { actions } label: {
                 Image(systemName: "ellipsis").frame(width: 28, height: 28).contentShape(Rectangle())
@@ -114,6 +123,25 @@ struct TargetRowView: View {
                 }
             }
             .font(.system(size: 15, weight: .semibold))
+        }
+    }
+
+    /// With how much of the range was watched, when that is not nearly all:
+    /// 100% of two hours is not 100% of a month.
+    @ViewBuilder
+    private var uptimeOfRange: some View {
+        if let summary = days?.summary, let percent = summary.uptimePercent {
+            HStack(spacing: 4) {
+                Text(verbatim: UptimeText.percent(percent))
+                if let watched = summary.watchedPercent, watched < 95 {
+                    Image(systemName: "eye").font(.system(size: 9.5))
+                        .accessibilityLabel(Text(verbatim: history?.watchedLabel ?? ""))
+                    Text(verbatim: "\(watched)%")
+                }
+            }
+            .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+            .help(Text(verbatim: history?.uptimeHelp ?? ""))
+            .accessibilityElement(children: .combine)
         }
     }
 

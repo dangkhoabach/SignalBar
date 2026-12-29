@@ -8,6 +8,8 @@ struct DayStrip: View {
     let cells: [Cell]
     /// The whole strip in words; a drawing's separate value never reaches VoiceOver.
     let summary: Text
+    /// The cells add up several domains, so their hours are more than a day has.
+    var isTotal = false
     var onSelect: ((Date) -> Void)?
 
     @State private var hovered: Int?
@@ -31,18 +33,28 @@ struct DayStrip: View {
             let shown = Self.merged(cells, by: Self.mergeFactor(width: available, days: cells.count))
             let step = available / CGFloat(max(shown.count, 1))
             Canvas { context, size in
-                let width = max(step - (step >= 7 ? 3 : 2), 1.5)
-                for (index, cell) in shown.enumerated() {
-                    let isBright = index == shown.count - 1 || index == hovered
-                    draw(cell, in: CGRect(x: CGFloat(index) * step, y: 0, width: width, height: size.height), isBright: isBright, context)
-                }
+                let shapes = Self.shapes(shown, step: step, height: size.height, hovered: hovered)
+                context.fill(shapes.empty, with: .color(Theme.line))
+                context.fill(shapes.pale, with: .color(Theme.accent.opacity(0.3)))
+                context.fill(shapes.normal, with: .color(Theme.accent.opacity(0.58)))
+                context.fill(shapes.bright, with: .color(Theme.accent))
+                context.fill(shapes.down, with: .color(Theme.bad))
             }
             .overlay(alignment: .topLeading) {
                 if let hovered, shown.indices.contains(hovered) {
                     readout(shown[hovered]).barReadout(center: (CGFloat(hovered) + 0.5) * step, available: available)
                 }
             }
-            .contentShape(Rectangle())
+            .overlay {
+                // Only where a click does something: the rows of a list are
+                // clicked themselves, and each gesture costs time to set up.
+                if let onSelect {
+                    Color.clear.contentShape(Rectangle()).gesture(SpatialTapGesture().onEnded { tap in
+                        guard !shown.isEmpty else { return }
+                        onSelect(shown[min(max(Int(tap.location.x / step), 0), shown.count - 1)].lastDay)
+                    })
+                }
+            }
             .onContinuousHover { phase in
                 if case .active(let point) = phase, !shown.isEmpty {
                     hovered = min(max(Int(point.x / step), 0), shown.count - 1)
@@ -50,31 +62,50 @@ struct DayStrip: View {
                     hovered = nil
                 }
             }
-            .gesture(SpatialTapGesture().onEnded { tap in
-                guard !shown.isEmpty else { return }
-                onSelect?(shown[min(max(Int(tap.location.x / step), 0), shown.count - 1)].lastDay)
-            }, isEnabled: onSelect != nil)
         }
         .accessibilityElement()
         .accessibilityLabel(summary)
         .accessibilityAddTraits(.isImage)
     }
 
-    private func draw(_ cell: Cell, in rect: CGRect, isBright: Bool, _ context: GraphicsContext) {
-        guard cell.watchedSecs > 0 else {
-            let line = CGRect(x: rect.minX, y: rect.maxY - 3, width: rect.width, height: 3)
-            return context.fill(Path(roundedRect: line, cornerRadius: 1.5), with: .color(Theme.line))
+    /// Everything of one colour. A list draws hundreds of cells in a frame,
+    /// and five fills a strip cost far less than two for each of them.
+    struct Shapes {
+        var empty = Path(), pale = Path(), normal = Path(), bright = Path(), down = Path()
+    }
+
+    nonisolated static func shapes(_ cells: [Cell], step: CGFloat, height: CGFloat, hovered: Int?) -> Shapes {
+        let width = max(step - (step >= 7 ? 3 : 2), 1.5), radius = min(width / 2, 2.5)
+        var shapes = Shapes()
+        for (index, cell) in cells.enumerated() {
+            let x = CGFloat(index) * step
+            guard cell.watchedSecs > 0 else {
+                shapes.empty.addRoundedRect(in: CGRect(x: x, y: height - 3, width: width, height: 3), cornerSize: CGSize(width: min(width / 2, 1.5), height: 1.5))
+                continue
+            }
+            // Side by side, not on top of each other: red over the accent
+            // would have a violet edge.
+            let red = redHeight(of: cell, in: height)
+            let top = CGRect(x: x, y: 0, width: width, height: height - red)
+            let topRadii = RectangleCornerRadii(topLeading: radius, bottomLeading: red > 0 ? 0 : radius, bottomTrailing: red > 0 ? 0 : radius, topTrailing: radius)
+            if red < height {
+                if isBarelyWatched(cell) {
+                    shapes.pale.addRoundedRect(in: top, cornerRadii: topRadii)
+                } else if index == cells.count - 1 || index == hovered {
+                    shapes.bright.addRoundedRect(in: top, cornerRadii: topRadii)
+                } else {
+                    shapes.normal.addRoundedRect(in: top, cornerRadii: topRadii)
+                }
+            }
+            if red > 0 {
+                let upper = red < height ? 0 : radius
+                shapes.down.addRoundedRect(
+                    in: CGRect(x: x, y: height - red, width: width, height: red),
+                    cornerRadii: RectangleCornerRadii(topLeading: upper, bottomLeading: radius, bottomTrailing: radius, topTrailing: upper)
+                )
+            }
         }
-        var context = context
-        context.clip(to: Path(roundedRect: rect, cornerRadius: min(rect.width / 2, 2.5)))
-        let opacity = Self.isBarelyWatched(cell) ? 0.3 : isBright ? 1 : 0.58
-        context.fill(Path(rect), with: .color(Theme.accent.opacity(opacity)))
-        let red = Self.redHeight(of: cell, in: rect.height)
-        if red > 0 {
-            // Its own ground first: over the accent the red would turn violet.
-            let part = CGRect(x: rect.minX, y: rect.maxY - red, width: rect.width, height: red)
-            context.fill(Path(part), with: .color(Theme.bad))
-        }
+        return shapes
     }
 
     private func readout(_ cell: Cell) -> some View {
@@ -83,9 +114,10 @@ struct DayStrip: View {
             if let percent = RangeSummary(upSecs: cell.upSecs, downSecs: cell.downSecs).uptimePercent {
                 Text(verbatim: UptimeText.percent(percent)).foregroundStyle(.primary)
                 if cell.downSecs > 0 {
-                    Text("down \(UptimeText.duration(cell.downSecs))").foregroundStyle(Theme.bad)
+                    let down = UptimeText.duration(cell.downSecs)
+                    (isTotal ? Text("down \(down) in total") : Text("down \(down)")).foregroundStyle(Theme.bad)
                 }
-                Text("watched \(UptimeText.duration(cell.watchedSecs))")
+                if !isTotal { Text("watched \(UptimeText.duration(cell.watchedSecs))") }
             } else {
                 Text("No checks")
             }
@@ -99,17 +131,47 @@ struct DayStrip: View {
     /// A cell for each of the `count` days up to today, whether anything was
     /// recorded on it or not.
     nonisolated static func cells(_ days: [DayRecord], count: Int, now: Date = Date(), calendar: Calendar = .current) -> [Cell] {
-        let records = Dictionary(days.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
+        fill(blank(count: count, now: now, calendar: calendar), with: days)
+    }
+
+    /// The days themselves. Asking the calendar is what takes the time, so a
+    /// list of domains asks once for all of them.
+    nonisolated static func blank(count: Int, now: Date = Date(), calendar: Calendar = .current) -> [(key: Int, cell: Cell)] {
         let today = calendar.startOfDay(for: now)
-        return (0..<count).compactMap { index in
-            guard let start = calendar.date(byAdding: .day, value: index + 1 - count, to: today),
-                  let next = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
-            let record = records[calendar.dayKey(of: start)]
-            return Cell(
-                start: start, lastDay: start, upSecs: record?.upSecs ?? 0, downSecs: record?.downSecs ?? 0,
-                lengthSecs: Int(min(next, now).timeIntervalSince(start))
-            )
+        let starts = (0...count).compactMap { calendar.date(byAdding: .day, value: $0 + 1 - count, to: today) }
+        return zip(starts, starts.dropFirst()).map { start, next in
+            (calendar.dayKey(of: start), Cell(start: start, lastDay: start, lengthSecs: Int(min(next, now).timeIntervalSince(start))))
         }
+    }
+
+    /// Both oldest first.
+    nonisolated static func fill(_ blank: [(key: Int, cell: Cell)], with days: [DayRecord]) -> [Cell] {
+        var days = days[...]
+        return blank.map { key, cell in
+            days = days.drop { $0.day < key }
+            guard let day = days.first, day.day == key else { return cell }
+            var cell = cell
+            cell.upSecs = day.upSecs
+            cell.downSecs = day.downSecs
+            return cell
+        }
+    }
+
+    /// The strips of several domains as one, day by day. A domain counts on
+    /// the days it was watched: before it was added it is no gap.
+    nonisolated static func combined(_ strips: [[Cell]]) -> [Cell] {
+        guard var sum = strips.first else { return [] }
+        for index in sum.indices {
+            sum[index].upSecs = 0
+            sum[index].downSecs = 0
+            sum[index].lengthSecs = 0
+            for strip in strips where strip.indices.contains(index) && strip[index].watchedSecs > 0 {
+                sum[index].upSecs += strip[index].upSecs
+                sum[index].downSecs += strip[index].downSecs
+                sum[index].lengthSecs += strip[index].lengthSecs
+            }
+        }
+        return sum
     }
 
     /// Days per cell, so that each is at least 5.5 points wide.
@@ -211,6 +273,31 @@ enum UptimeText {
 }
 
 extension HistoryRange {
+    /// Where the choice is kept, one for the Domains page and the page of a domain.
+    static let storageKey = "historyRange"
+
+    /// A year only once there is more than the 90 days to show.
+    static func available(firstDay: Int?, selected: HistoryRange, now: Date = Date(), calendar: Calendar = .current) -> [HistoryRange] {
+        let quarter = calendar.date(byAdding: .day, value: -90, to: now).map(calendar.dayKey(of:)) ?? 0
+        return allCases.filter { $0 != .year || selected == .year || firstDay.map { $0 < quarter } ?? false }
+    }
+
+    /// What a strip of days says to VoiceOver.
+    func spoken(_ summary: RangeSummary) -> Text {
+        guard let percent = summary.uptimePercent else { return Text("No checks in this period.") }
+        return Text("\(Text(title)): \(UptimeText.percent(percent)) up, down \(UptimeText.duration(summary.downSecs))")
+    }
+
+    func over(_ percent: Text) -> Text {
+        switch self {
+        case .day: Text("\(percent) over 24 hours")
+        case .week: Text("\(percent) over 7 days")
+        case .month: Text("\(percent) over 30 days")
+        case .quarter: Text("\(percent) over 90 days")
+        case .year: Text("\(percent) over a year")
+        }
+    }
+
     var title: LocalizedStringResource {
         switch self {
         case .day: "Last 24 hours"

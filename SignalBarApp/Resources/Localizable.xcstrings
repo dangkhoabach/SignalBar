@@ -612,6 +612,56 @@
         }
       }
     },
+    "%@ over 24 hours" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong 24 giờ"
+          }
+        }
+      }
+    },
+    "%@ over 30 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong 30 ngày"
+          }
+        }
+      }
+    },
+    "%@ over 7 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong 7 ngày"
+          }
+        }
+      }
+    },
+    "%@ over 90 days" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong 90 ngày"
+          }
+        }
+      }
+    },
+    "%@ over a year" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong một năm"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "vi" : {
@@ -638,6 +688,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: hoạt động %2$@, sập %3$@"
+          }
+        }
+      }
+    },
+    "%@: uptime, and how much of the time was watched" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: uptime, và phần thời gian theo dõi được"
           }
         }
       }
@@ -732,6 +792,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ngày trước"
+          }
+        }
+      }
+    },
+    "%lld incidents" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld incident"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld incidents"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sự cố"
           }
         }
       }
@@ -842,6 +930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sập %@"
+          }
+        }
+      }
+    },
+    "down %@ in total" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sập tổng cộng %@"
           }
         }
       }
@@ -2348,6 +2446,16 @@
         }
       }
     },
+    "Uptime by day: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uptime theo ngày: %@"
+          }
+        }
+      }
+    },
     "VPN" : {
       "localizations" : {
         "vi" : {
@@ -2428,6 +2536,16 @@
         }
       }
     },
+    "watched" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "theo dõi được"
+          }
+        }
+      }
+    },
     "watched %@" : {
       "localizations" : {
         "vi" : {
@@ -2444,6 +2562,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theo dõi được %lld%%"
+          }
+        }
+      }
+    },
+    "watched %lld%%" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "theo dõi được %lld%%"
           }
         }
       }

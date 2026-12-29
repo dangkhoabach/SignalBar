@@ -10,6 +10,7 @@ struct OverviewView: View {
     @State private var renameText = ""
     @State private var prefill: AppNavigationState.Prefill?
     @State private var listWidth: CGFloat = 800
+    @AppStorage(HistoryRange.storageKey) private var range = HistoryRange.day
 
     /// Past this many, the rest are one click away: with a whole network
     /// down, a banner for each would push the list out of the window.
@@ -19,7 +20,7 @@ struct OverviewView: View {
         NavigationStack(path: $navigationPath) {
             List(selection: $viewModel.selection) {
                 if !viewModel.overviews.isEmpty {
-                    DomainsHero(viewModel: viewModel, width: listWidth)
+                    DomainsHero(viewModel: viewModel, range: $range, width: listWidth)
                         .pageRow(top: 0, bottom: 14)
                 }
                 // Its own kind of id: with the domain's, List takes the banner and
@@ -40,6 +41,7 @@ struct OverviewView: View {
                     Section {
                         ForEach(Array(entry.items.enumerated()), id: \.element.id) { index, overview in
                             TargetRowView(overview: overview, timeline: viewModel.timelines[overview.id],
+                                          history: viewModel.history,
                                           viewModel: viewModel, listWidth: listWidth,
                                           sslWarningDays: settings.settings.sslAlertThresholdDays) {
                                 navigationPath.append(overview.id)
@@ -85,8 +87,10 @@ struct OverviewView: View {
         }
         .onAppear {
             settings.loadIfNeeded()
+            viewModel.range = range
             viewModel.start()
         }
+        .onChange(of: range) { _, new in viewModel.range = new }
         .onDisappear { viewModel.stop() }
         // `initial`: from another page, the page is made with the request
         // already waiting, and no change follows.
@@ -324,6 +328,7 @@ struct OverviewView: View {
 /// The page's headline: how many domains are up, and their pulse.
 private struct DomainsHero: View {
     let viewModel: OverviewViewModel
+    @Binding var range: HistoryRange
     let width: CGFloat
 
     @Environment(\.locale) private var locale
@@ -332,28 +337,80 @@ private struct DomainsHero: View {
         let summary = viewModel.summary
         HStack(spacing: 28) {
             VStack(alignment: .leading, spacing: 6) {
-                Group {
-                    if summary.monitored == 0 {
-                        Text("None watched")
-                    } else {
-                        Text("\(summary.up) of \(summary.monitored) up")
+                VStack(alignment: .leading, spacing: 6) {
+                    Group {
+                        if summary.monitored == 0 {
+                            Text("None watched")
+                        } else {
+                            Text("\(summary.up) of \(summary.monitored) up")
+                        }
+                    }
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .tracking(-1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                    TimelineView(.periodic(from: .now, by: 10)) { context in
+                        checked(summary, now: context.date).foregroundStyle(Theme.muted).lineLimit(2)
                     }
                 }
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .tracking(-1)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
-                TimelineView(.periodic(from: .now, by: 10)) { context in
-                    checked(summary, now: context.date).foregroundStyle(Theme.muted).lineLimit(2)
-                }
+                .accessibilityElement(children: .combine)
+                rangeMenu
             }
             .frame(width: min(max(width * 0.3, 200), 290), alignment: .leading)
-            .accessibilityElement(children: .combine)
-            HeartbeatView(timeline: viewModel.combinedTimeline, lastCheckedAt: summary.lastCheckedAt, isDown: !summary.down.isEmpty)
-                .frame(height: 104)
+            Group {
+                if let history = viewModel.history {
+                    days(history)
+                } else {
+                    HeartbeatView(timeline: viewModel.combinedTimeline, lastCheckedAt: summary.lastCheckedAt, isDown: !summary.down.isEmpty)
+                }
+            }
+            .frame(height: 104)
         }
         .padding(.leading, 4)
+    }
+
+    private var rangeMenu: some View {
+        Menu {
+            Picker("Period", selection: $range) {
+                ForEach(viewModel.ranges, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 4) {
+                Text(range.title)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .fontWeight(.medium)
+            .foregroundStyle(Theme.accent)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(Text("Period"))
+        .accessibilityValue(Text(range.title))
+    }
+
+    /// Every domain's days as one strip, over what they add up to.
+    private func days(_ history: RangeOverview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DayStrip(cells: history.cells, summary: history.range.spoken(history.total), isTotal: true)
+                .frame(maxHeight: 58)
+                // Room for the text above the cell under the pointer.
+                .padding(.top, 14)
+            total(history).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.muted).lineLimit(2)
+        }
+    }
+
+    private func total(_ history: RangeOverview) -> Text {
+        guard let percent = history.total.uptimePercent else { return Text("No checks in this period.") }
+        let figure = Text(verbatim: UptimeText.percent(percent)).fontWeight(.semibold).foregroundStyle(.primary)
+        let line = Text("\(history.range.over(figure)) · \(Text("\(history.incidents) incidents"))")
+        guard let watched = history.total.watchedPercent, watched < 95 else { return line }
+        return Text("\(line) · \(Text("watched \(watched)%"))")
     }
 
     private func checked(_ summary: DomainSummary, now: Date) -> Text {

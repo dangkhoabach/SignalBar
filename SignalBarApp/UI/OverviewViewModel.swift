@@ -17,10 +17,12 @@ final class OverviewViewModel {
     static let ungroupedLabel = TagGrouping.ungroupedLabel
 
     static let shared = OverviewViewModel(
-        repo: AppDatabase.shared.map { TargetRepository(dbQueue: $0.dbQueue) }
+        repo: AppDatabase.shared.map { TargetRepository(dbQueue: $0.dbQueue) },
+        historyRepo: AppDatabase.shared.map { HistoryRepository(dbQueue: $0.dbQueue) }
     )
 
     private let repo: TargetRepository?
+    private let historyRepo: HistoryRepository?
     private var observationTask: Task<Void, Never>?
 
     var overviews: [TargetOverview] = [] {
@@ -34,6 +36,16 @@ final class OverviewViewModel {
     private(set) var outages: [Int64: Outage] = [:]
     /// Every watched domain's day as one, for the heartbeat.
     private(set) var combinedTimeline: DayTimeline?
+    /// How far back the rows and the head of the page look.
+    var range: HistoryRange = .day {
+        // Read at once, in a few milliseconds: the rows change in one step
+        // and are never blank in between.
+        didSet { if range != oldValue, observationTask != nil { show(readActivity()) } }
+    }
+    /// The ranges there is something to show for.
+    private(set) var ranges = HistoryRange.available(firstDay: nil, selected: .day)
+    /// Every domain's days; `nil` for the last 24 hours.
+    private(set) var history: RangeOverview?
     private var activityTask: Task<Void, Never>?
     private var activityIsStale = false
 
@@ -61,8 +73,9 @@ final class OverviewViewModel {
     var checkingIds: Set<Int64> = []
     var isCheckingAll = false
 
-    init(repo: TargetRepository?) {
+    init(repo: TargetRepository?, historyRepo: HistoryRepository?) {
         self.repo = repo
+        self.historyRepo = historyRepo
     }
 
     /// How many times the page has appeared without going away. When the
@@ -85,6 +98,7 @@ final class OverviewViewModel {
         // A synchronous prefetch means the List already has real data on
         // its very first layout pass, so that transition never happens.
         overviews = (try? repo.overview()) ?? overviews
+        if range != .day { show(readActivity()) }
         reloadActivity()
 
         observationTask = Task { [weak self] in
@@ -120,12 +134,11 @@ final class OverviewViewModel {
         activityTask = Task { [weak self] in
             while let self, self.activityIsStale, !Task.isCancelled {
                 self.activityIsStale = false
-                let down = self.summary.down.map(\.id)
-                let loaded = await Task.detached {
-                    (try? repo.dayTimelines(), try? repo.outages(targetIds: down))
-                }.value
+                let read = self.activityReader()
+                let loaded = await Task.detached { read() }.value
                 guard !Task.isCancelled else { return }
-                self.show(timelines: loaded.0 ?? self.timelines, outages: loaded.1 ?? self.outages)
+                // Another range was chosen, and shown, in the meantime.
+                if loaded.range == self.range { self.show(loaded) }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
             guard !Task.isCancelled else { return }
@@ -133,10 +146,42 @@ final class OverviewViewModel {
         }
     }
 
-    private func show(timelines: [Int64: DayTimeline], outages: [Int64: Outage]) {
-        self.timelines = timelines
-        self.outages = outages
-        combinedTimeline = DayTimeline.combined(Array(timelines.values))
+    /// What the bars, the strips and the banners are drawn from.
+    private struct Activity: Sendable {
+        var range: HistoryRange
+        var timelines: [Int64: DayTimeline]?
+        var outages: [Int64: Outage]?
+        var firstDay: Int?
+        var history: RangeOverview?
+    }
+
+    /// The bars are only read while they are shown, and so are the days.
+    private func activityReader() -> @Sendable () -> Activity {
+        let repo = repo, historyRepo = historyRepo, range = range, down = summary.down.map(\.id)
+        return {
+            let overview = try? historyRepo?.overview(range: range)
+            return Activity(
+                range: range,
+                timelines: range == .day ? try? repo?.dayTimelines() : nil,
+                outages: try? repo?.outages(targetIds: down),
+                firstDay: overview?.firstDay,
+                history: range == .day ? nil : overview.map { RangeOverview($0, range: range) }
+            )
+        }
+    }
+
+    private func readActivity() -> Activity { activityReader()() }
+
+    /// What could not be read stays as it was.
+    private func show(_ activity: Activity) {
+        if let timelines = activity.timelines, timelines != self.timelines {
+            self.timelines = timelines
+            combinedTimeline = DayTimeline.combined(Array(timelines.values))
+        }
+        if let outages = activity.outages, outages != self.outages { self.outages = outages }
+        if activity.history != nil || range == .day, activity.history != history { history = activity.history }
+        let ranges = HistoryRange.available(firstDay: activity.firstDay, selected: range)
+        if ranges != self.ranges { self.ranges = ranges }
     }
 
     // MARK: - Search / filter / grouping
@@ -309,5 +354,44 @@ final class OverviewViewModel {
         } catch {
             errorMessage = "Clear all failed: \(error.localizedDescription)"
         }
+    }
+}
+
+/// The days of every domain, ready to draw.
+struct RangeOverview: Equatable, Sendable {
+    struct Row: Equatable, Sendable {
+        var cells: [DayStrip.Cell]
+        var summary: RangeSummary
+    }
+
+    let range: HistoryRange
+    /// Only domains with a check in the range.
+    private(set) var rows: [Int64: Row] = [:]
+    /// All of them together.
+    private(set) var cells: [DayStrip.Cell] = []
+    private(set) var total = RangeSummary()
+    /// Outages long enough to be told about.
+    private(set) var incidents = 0
+    /// What every row says about itself, put together once: a list being
+    /// scrolled spent more time on translating these than on drawing.
+    let stripLabel: String
+    let uptimeHelp: String
+    let watchedLabel: String
+
+    init(_ overview: OverviewHistory, range: HistoryRange, now: Date = Date()) {
+        self.range = range
+        let title = AppLocale.string(range.title)
+        stripLabel = AppLocale.string("Uptime by day: \(title)")
+        uptimeHelp = AppLocale.string("\(title): uptime, and how much of the time was watched")
+        watchedLabel = AppLocale.string("watched")
+        let blank = DayStrip.blank(count: range.rawValue, now: now)
+        for (id, history) in overview.histories where !history.days.isEmpty {
+            rows[id] = Row(cells: DayStrip.fill(blank, with: history.days), summary: history.summary)
+            total.upSecs += history.summary.upSecs
+            total.downSecs += history.summary.downSecs
+            total.spanSecs += history.summary.spanSecs
+            incidents += history.incidents.count { $0.isConfirmed(threshold: overview.alertThreshold) }
+        }
+        cells = DayStrip.combined(rows.values.map(\.cells))
     }
 }

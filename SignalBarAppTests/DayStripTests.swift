@@ -1,5 +1,6 @@
 import Foundation
-import SignalBarCore
+import SwiftUI
+@testable import SignalBarCore
 import Testing
 @testable import SignalBar
 
@@ -20,6 +21,26 @@ import Testing
         #expect(cells.last?.lengthSecs == 43_200)
     }
 
+    @Test func daysAreMatchedAcrossGaps() {
+        var records: [DayRecord] = []
+        for (day, up) in [(20260601, 1), (20260605, 5), (20260609, 9)] {
+            records.append(DayRecord(day: day, upSecs: up, downSecs: 0, checks: 1, unreachable: 0))
+        }
+        #expect(DayStrip.cells(records, count: 7, now: now).map(\.upSecs) == [0, 5, 0, 0, 0, 9, 0])
+    }
+
+    /// Each cell is in the shape of its colour, and red never lies on blue.
+    @Test func aCellIsDrawnOnceInItsColour() {
+        let cells = [cell(1), cell(2, up: 80_000), cell(3, up: 60_000, down: 20_000), cell(4, up: 1_000), cell(5, down: 80_000), cell(6, up: 80_000)]
+        let shapes = DayStrip.shapes(cells, step: 10, height: 44, hovered: nil)
+        #expect(shapes.empty.boundingRect == CGRect(x: 0, y: 41, width: 7, height: 3))
+        #expect(shapes.normal.boundingRect == CGRect(x: 10, y: 0, width: 17, height: 44))
+        #expect(shapes.pale.boundingRect == CGRect(x: 30, y: 0, width: 7, height: 44))
+        #expect(shapes.bright.boundingRect == CGRect(x: 50, y: 0, width: 7, height: 44))
+        #expect(shapes.down.contains(CGPoint(x: 23, y: 40)) && !shapes.normal.contains(CGPoint(x: 23, y: 40)))
+        #expect(shapes.down.contains(CGPoint(x: 43, y: 5)))
+    }
+
     @Test func aDayKeyIsReadBackAsTheSameDay() {
         #expect(calendar.date(ofDayKey: 20260610) == calendar.startOfDay(for: now))
     }
@@ -38,6 +59,18 @@ import Testing
         #expect(merged.first?.lengthSecs == 86_400)
         #expect(merged.reduce(0) { $0 + $1.upSecs } == 28 && merged.reduce(0) { $0 + $1.downSecs } == 7)
         #expect(DayStrip.merged(cells, by: 1) == cells)
+    }
+
+    /// A domain added yesterday must not make the days before it look unwatched.
+    @Test func severalDomainsAddUpOnlyWhereTheyWereWatched() {
+        let old = [cell(1, up: 80_000), cell(2, up: 80_000, down: 400), cell(3)]
+        let new = [cell(1), cell(2, up: 80_000), cell(3)]
+        let combined = DayStrip.combined([old, new])
+        #expect(combined.map(\.lengthSecs) == [86_400, 172_800, 0])
+        #expect(combined.map(\.upSecs) == [80_000, 160_000, 0])
+        #expect(combined[1].downSecs == 400)
+        #expect(!DayStrip.isBarelyWatched(combined[0]))
+        #expect(DayStrip.combined([]).isEmpty)
     }
 
     @Test func redIsTheShareOfTheTimeWatched() {

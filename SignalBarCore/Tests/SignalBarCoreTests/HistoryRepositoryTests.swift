@@ -213,6 +213,7 @@ import Testing
         for range in HistoryRange.allCases {
             _ = try history.histories(range: range)
             _ = try history.histories(range: range, targetId: id)
+            _ = try history.overview(range: range)
         }
         try UptimeLedger(dbQueue: queue).advance()
 
@@ -230,6 +231,28 @@ import Testing
         func add(_ sql: String) { lock.withLock { statements.append(sql) } }
         func clear() { lock.withLock { statements = [] } }
         var all: [String] { lock.withLock { statements } }
+    }
+
+    /// What the list of domains asks for: all of them, and the first day any was watched.
+    @Test func overviewKnowsTheFirstDayOfAll() throws {
+        #expect(try repo.overview(range: .month).firstDay == nil)
+        let now = Self.midnight + 50_000
+        try addTarget(1)
+        try addTarget(2)
+        try addTarget(3)
+        try insert([(Self.midnight - 40 * Self.day, nil)], target: 1)
+        try insert([(now - 600, nil), (now - 300, "HTTP 500")], target: 2)
+        try count()
+
+        let month = try repo.overview(range: .month, now: date(now))
+        #expect(month.firstDay == 20_260_501)
+        #expect(month.histories[2] == (try repo.histories(range: .month, targetId: 2, now: date(now))[2]))
+        #expect(month.histories[2]?.summary.downSecs ?? 0 > 0)
+        #expect(month.histories[3] == nil)
+
+        // The list draws 24 hours from the checks themselves.
+        let day = try repo.overview(range: .day, now: date(now))
+        #expect(day.histories.isEmpty && day.firstDay == 20_260_501)
     }
 
     @Test func tellsWhenNewChecksWereCounted() async throws {
