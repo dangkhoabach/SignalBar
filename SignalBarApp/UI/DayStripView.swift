@@ -240,8 +240,10 @@ extension View {
 /// Figures of the uptime history in the in-app language.
 enum UptimeText {
     /// Two decimals, except for a full 100: "99.98%", "100%".
-    static func percent(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(value == 100 ? 0 : 2)).locale(AppLocale.formatLocale)) + "%"
+    static func percent(_ value: Double) -> String { percent(value, locale: AppLocale.formatLocale) }
+
+    static func percent(_ value: Double, locale: Locale) -> String {
+        value.formatted(.number.precision(.fractionLength(value == 100 ? 0 : 2)).locale(locale)) + "%"
     }
 
     /// The two largest units: "40 sec", "28 hrs 37 min", "3 days 4 hrs". No

@@ -108,11 +108,16 @@ Settings › Checks & Alerts.
 
 ### Email reports
 
+A report says first whether anything was down when it was sent, and the uptime of all domains
+together. Below that are the incidents, with domains that went down together told about once, the
+next certificates and domains to expire, and each domain with the least stable first. It is
+written in the language of the app.
+
 Daily, weekly or monthly reports go through a small relay at `api.dangkhoabach.vn`, so there is
 no SMTP account to configure. The relay sends only to an address this Mac has verified with a
 one-time code, rate-limits every caller, and the token that proves the verification lives in the
-macOS Keychain. The recipient address and your domain names are sent to that server to build
-the mail. Everything else (checks, webhooks, SSH) goes straight from your Mac.
+macOS Keychain. The recipient address, your domain names and the figures of the report are sent to
+that server to build the mail. Everything else (checks, webhooks, SSH) goes straight from your Mac.
 
 ### Network
 
@@ -183,8 +188,8 @@ settings beside an installed SignalBar.
 Tests:
 
 ```zsh
-cd SignalBarCore && swift test   # 488 tests
-xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 107 tests
+cd SignalBarCore && swift test   # 498 tests
+xcodebuild test -project SignalBar.xcodeproj -scheme SignalBarApp -destination 'platform=macOS'   # 112 tests
 ```
 
 The firewall tests that need a real server are skipped unless the lab container is running: see

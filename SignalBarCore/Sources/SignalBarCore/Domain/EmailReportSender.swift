@@ -58,18 +58,20 @@ public struct EmailReportSender: ReportSending {
     private let dbQueue: DatabaseQueue
     private let tokenStore: any EmailRelayTokenStoring
     private let session: URLSession
+    private let writer: (any ReportMailWriting)?
 
-    public init(dbQueue: DatabaseQueue) {
-        self.init(dbQueue: dbQueue, tokenStore: KeychainEmailRelayTokenStore(), session: .shared)
+    public init(dbQueue: DatabaseQueue, writer: any ReportMailWriting) {
+        self.init(dbQueue: dbQueue, tokenStore: KeychainEmailRelayTokenStore(), session: .shared, writer: writer)
     }
 
     /// Internal seam: lets the tests drive the HTTP contract and the token
     /// store without a network or a signed process. The public API stays
-    /// `init(dbQueue:)`.
-    init(dbQueue: DatabaseQueue, tokenStore: any EmailRelayTokenStoring, session: URLSession) {
+    /// `init(dbQueue:writer:)`.
+    init(dbQueue: DatabaseQueue, tokenStore: any EmailRelayTokenStoring, session: URLSession, writer: (any ReportMailWriting)? = nil) {
         self.dbQueue = dbQueue
         self.tokenStore = tokenStore
         self.session = session
+        self.writer = writer
     }
 
     // MARK: - Verification
@@ -81,7 +83,10 @@ public struct EmailReportSender: ReportSending {
         var request = URLRequest(url: Self.baseURL.appendingPathComponent("verify/start"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONEncoder().encode(["email": email])
+        var fields = ["email": email]
+        // The mail with the code is written by the relay.
+        fields["language"] = writer?.language
+        request.httpBody = try? JSONEncoder().encode(fields)
 
         guard let (_, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse
@@ -136,7 +141,10 @@ public struct EmailReportSender: ReportSending {
         guard let body = try? ReportGenerator.generate(dbQueue: dbQueue, label: label, days: days) else {
             return false
         }
-        return await send(subject: "SignalBar — \(label) Report", body: body) == nil
+        // Without its own look the report still goes out, as plain text.
+        let snapshot = try? ReportSnapshot.read(dbQueue: dbQueue, label: label, days: days)
+        let mail = snapshot.flatMap { writer?.report($0) }
+        return await send(subject: "SignalBar — \(mail?.title ?? "\(label) Report")", body: body, mail: mail) == nil
     }
 
     /// Nil on success. The failure is returned, not swallowed into a Bool:
@@ -145,16 +153,23 @@ public struct EmailReportSender: ReportSending {
     /// "unreachable" is the difference between three different things the
     /// user should do next.
     public func sendTestEmail() async -> EmailRelayError? {
-        await send(
-            subject: "SignalBar — Test Email",
-            body: "This is a test email from SignalBar to confirm your email report settings are working."
+        let mail = writer?.test()
+        return await send(
+            subject: "SignalBar — \(mail?.title ?? "Test Email")",
+            body: "This is a test email from SignalBar to confirm your email report settings are working.",
+            mail: mail
         )
     }
 
     private struct RelayRequest: Encodable {
         let subject: String
+        /// What a relay that does not know `mail` sends.
         let body: String
+        let mail: ReportMail?
     }
+
+    /// The relay refuses a longer body, and the report with it.
+    static let maxBodyLength = 20_000
 
     private struct RelayResponse: Decodable {
         let sent: Bool
@@ -165,14 +180,16 @@ public struct EmailReportSender: ReportSending {
         let email: String
     }
 
-    func send(subject: String, body: String) async -> EmailRelayError? {
+    func send(subject: String, body: String, mail: ReportMail? = nil) async -> EmailRelayError? {
         guard let token = tokenStore.token() else { return .notVerified }
 
         var request = URLRequest(url: Self.baseURL.appendingPathComponent("notify"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try? JSONEncoder().encode(RelayRequest(subject: subject, body: body))
+        request.httpBody = try? JSONEncoder().encode(RelayRequest(
+            subject: subject, body: String(decoding: body.utf16.prefix(Self.maxBodyLength), as: UTF16.self), mail: mail
+        ))
 
         guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse

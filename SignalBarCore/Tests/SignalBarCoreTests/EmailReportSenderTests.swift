@@ -257,4 +257,65 @@ final class InMemoryRelayTokenStore: EmailRelayTokenStoring, @unchecked Sendable
         #expect(store.token() == nil)
         #expect(try SettingsRepository(dbQueue: app.dbQueue).load().smtpVerifiedEmail.isEmpty)
     }
+
+    // MARK: - The mail the relay draws
+
+    private struct FixedWriter: ReportMailWriting {
+        let language = "vi"
+        func report(_ snapshot: ReportSnapshot) -> ReportMail {
+            ReportMail(
+                language: language, title: "Báo cáo tuần",
+                summary: .init(status: nil, value: "—", caption: "", days: .init(shares: [0, nil, 0.5], from: "", to: "", caption: ""), figures: []),
+                sections: [.init(title: "S", rows: [.init(title: "A", tone: .bad)])]
+            )
+        }
+        func test() -> ReportMail { ReportMail(language: language, title: "Email thử") }
+    }
+
+    private func makeWritingSender() throws -> EmailReportSender {
+        let app = try AppDatabase(inMemory: DatabaseQueue())
+        return EmailReportSender(dbQueue: app.dbQueue, tokenStore: InMemoryRelayTokenStore(token: "tok"), session: StubURLProtocol.makeSession(), writer: FixedWriter())
+    }
+
+    /// The names of the fields are an agreement with the relay. What has no
+    /// value is left out, except for a day nobody watched.
+    @Test func aReportCarriesItsWordsAndFigures() async throws {
+        StubURLProtocol.reset(body: #"{"sent":true}"#)
+        #expect(await (try makeWritingSender()).sendReport(label: "Weekly", days: 7))
+
+        let payload = json(try #require(StubURLProtocol.requests.first).body)
+        #expect(payload["subject"] as? String == "SignalBar — Báo cáo tuần")
+        #expect((payload["body"] as? String)?.contains("No targets configured.") == true)
+        let mail = try #require(payload["mail"] as? [String: Any])
+        #expect(mail["language"] as? String == "vi")
+        #expect(mail["message"] == nil && mail["subtitle"] == nil)
+        let summary = try #require(mail["summary"] as? [String: Any])
+        let days = try #require(summary["days"] as? [String: Any])
+        let shares = try #require(days["shares"] as? [Any])
+        #expect(shares.count == 3 && shares[1] is NSNull)
+        let sections = try #require(mail["sections"] as? [[String: Any]])
+        let rows = try #require(sections.first?["rows"] as? [[String: Any]])
+        #expect(rows.first?["tone"] as? String == "bad")
+        #expect(rows.first?.count == 2)
+    }
+
+    @Test func theTestMailAndTheCodeAreInTheLanguageOfTheApp() async throws {
+        StubURLProtocol.reset(body: #"{"sent":true}"#)
+        let sender = try makeWritingSender()
+        #expect(await sender.sendTestEmail() == nil)
+        _ = await sender.startVerification(email: "owner@example.com")
+
+        let bodies = StubURLProtocol.requests.map { json($0.body) }
+        #expect(bodies.first?["subject"] as? String == "SignalBar — Email thử")
+        #expect(bodies.last?["language"] as? String == "vi")
+    }
+
+    /// The relay refuses more, and a report of many domains never arrived.
+    @Test func aLongBodyIsCutToWhatTheRelayTakes() async throws {
+        StubURLProtocol.reset(body: #"{"sent":true}"#)
+        let (sender, _, _) = try makeSender(token: "tok")
+        _ = await sender.send(subject: "S", body: String(repeating: "ấ", count: 30_000))
+        let body = json(try #require(StubURLProtocol.requests.first).body)["body"] as? String
+        #expect(body?.utf16.count == EmailReportSender.maxBodyLength)
+    }
 }

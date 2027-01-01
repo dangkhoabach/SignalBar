@@ -12,7 +12,7 @@ enum AppScheduler {
         Scheduler(
             dbQueue: db.dbQueue,
             notifier: NotificationManager.shared,
-            reportSender: EmailReportSender(dbQueue: db.dbQueue),
+            reportSender: EmailReportSender(dbQueue: db.dbQueue, writer: LocalizedReportMail()),
             alertText: LocalizedAlertText()
         )
     }

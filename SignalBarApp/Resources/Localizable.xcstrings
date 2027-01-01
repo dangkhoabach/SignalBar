@@ -11,6 +11,16 @@
         }
       }
     },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ và %2$lld domain khác"
+          }
+        }
+      }
+    },
     "%@ is down" : {
       "localizations" : {
         "vi" : {
@@ -31,12 +41,144 @@
         }
       }
     },
+    "%lld domains were never down" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld domain was never down"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld domains were never down"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld domain không ngừng giây nào"
+          }
+        }
+      }
+    },
+    "%lld later dates are in the app." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld later date is in the app."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld later dates are in the app."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ngày hết hạn xa hơn xem trong app."
+          }
+        }
+      }
+    },
+    "%lld more domains are in the app." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more domain is in the app."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more domains are in the app."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld domain nữa xem trong app."
+          }
+        }
+      }
+    },
+    "%lld of %lld domains down when this was sent" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lúc gửi: %1$lld trong %2$lld domain đang ngừng"
+          }
+        }
+      }
+    },
+    "%lld of %lld domains up when this was sent" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lúc gửi: %1$lld/%2$lld domain hoạt động"
+          }
+        }
+      }
+    },
     "%lld open · %lld of %lld checked" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld cổng mở · đã kiểm %lld/%lld"
+          }
+        }
+      }
+    },
+    "%lld smaller incidents are in the app." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld smaller incident is in the app."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld smaller incidents are in the app."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sự cố nhỏ hơn xem trong app."
           }
         }
       }
@@ -77,6 +219,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Địa chỉ Wi‑Fi riêng tư: máy Mac này dùng một địa chỉ phần cứng giả với mạng này"
+          }
+        }
+      }
+    },
+    "Add a domain in SignalBar, and its figures will be in the next report." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm domain trong SignalBar, số liệu sẽ có trong báo cáo sau."
+          }
+        }
+      }
+    },
+    "All %lld domains at once" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cả %lld domain cùng lúc"
+          }
+        }
+      }
+    },
+    "All %lld domains were up when this was sent" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lúc gửi: cả %lld domain đều hoạt động"
           }
         }
       }
@@ -197,6 +369,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chứng chỉ"
+          }
+        }
+      }
+    },
+    "Change the schedule or turn it off: Settings › Email Reports" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi lịch gửi hoặc tắt: Cài đặt › Báo cáo qua email"
           }
         }
       }
@@ -441,6 +623,16 @@
         }
       }
     },
+    "Daily Report" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo ngày"
+          }
+        }
+      }
+    },
     "DHCP server" : {
       "localizations" : {
         "vi" : {
@@ -532,6 +724,26 @@
         }
       }
     },
+    "down for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ngừng %@"
+          }
+        }
+      }
+    },
+    "Each Domain, Least Stable First" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từng domain, kém ổn định nhất trước"
+          }
+        }
+      }
+    },
     "Each round sends one probe per hop at once, so a trace takes a few seconds. Loss at a middle hop that doesn't carry on to the hops after it is the router limiting its replies, not lost traffic." : {
       "localizations" : {
         "vi" : {
@@ -588,6 +800,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rất tốt"
+          }
+        }
+      }
+    },
+    "expired" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "đã hết hạn"
+          }
+        }
+      }
+    },
+    "Expiring Next" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sắp hết hạn"
           }
         }
       }
@@ -1432,6 +1664,16 @@
         }
       }
     },
+    "Longest" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lâu nhất"
+          }
+        }
+      }
+    },
     "Look Up" : {
       "localizations" : {
         "vi" : {
@@ -1488,6 +1730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy mất mạng"
+          }
+        }
+      }
+    },
+    "Monthly Report" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo tháng"
           }
         }
       }
@@ -1608,6 +1860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không có thiết bị nào biết địa chỉ MAC"
+          }
+        }
+      }
+    },
+    "No incidents in this period." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có sự cố nào trong kỳ này."
           }
         }
       }
@@ -1922,6 +2184,16 @@
         }
       }
     },
+    "Red: a domain was down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đỏ: lúc có domain ngừng"
+          }
+        }
+      }
+    },
     "Redirects" : {
       "localizations" : {
         "vi" : {
@@ -1962,12 +2234,32 @@
         }
       }
     },
+    "Sent by SignalBar on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SignalBar trên máy Mac của bạn gửi email này."
+          }
+        }
+      }
+    },
     "Show All %lld" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiện cả %lld"
+          }
+        }
+      }
+    },
+    "SignalBar will send its reports to this mailbox, on the schedule picked in the app." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo định kỳ của SignalBar sẽ tới hộp thư này, theo lịch chọn trong app."
           }
         }
       }
@@ -2182,12 +2474,42 @@
         }
       }
     },
+    "still going on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "đang diễn ra"
+          }
+        }
+      }
+    },
     "Subnet mask" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subnet mask"
+          }
+        }
+      }
+    },
+    "The email arrived" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email đã tới nơi"
+          }
+        }
+      }
+    },
+    "The Others" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Còn lại"
           }
         }
       }
@@ -2202,12 +2524,60 @@
         }
       }
     },
+    "There are no domains to report on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có domain nào để báo cáo"
+          }
+        }
+      }
+    },
+    "There were also %lld brief failures, over before an alert was due. They are no incidents, but their time counts as down." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There was also %lld brief failure, over before an alert was due. It is no incident, but its time counts as down."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There were also %lld brief failures, over before an alert was due. They are no incidents, but their time counts as down."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngoài ra có %lld lần chập chờn, chạy lại trước khi tới mức báo động: không tính là sự cố, nhưng thời gian đó vẫn tính là ngừng."
+          }
+        }
+      }
+    },
     "This Mac is offline" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy đang mất mạng"
+          }
+        }
+      }
+    },
+    "Time Watched" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi được"
           }
         }
       }
@@ -2626,6 +2996,16 @@
         }
       }
     },
+    "uptime, all domains together" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "thời gian hoạt động, tính chung mọi domain"
+          }
+        }
+      }
+    },
     "VPN" : {
       "localizations" : {
         "vi" : {
@@ -2796,12 +3176,32 @@
         }
       }
     },
+    "Weekly Report" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo tuần"
+          }
+        }
+      }
+    },
     "Well-known services" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dịch vụ thông dụng"
+          }
+        }
+      }
+    },
+    "What Happened" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sự cố đã xảy ra"
           }
         }
       }
@@ -2892,6 +3292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "không tới được"
+          }
+        }
+      }
+    },
+    "Your Mac was watching %lld%% of the time. While it sleeps, is off or has no network there are no checks, and that time counts as neither up nor down." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac của bạn theo dõi được %lld%% thời gian. Lúc máy ngủ, tắt hoặc mất mạng thì không có lượt kiểm tra, nên không tính là hoạt động hay ngừng."
           }
         }
       }

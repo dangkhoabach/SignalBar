@@ -7,7 +7,7 @@ import Observation
 final class SettingsViewModel {
     static let shared = SettingsViewModel(
         repo: AppDatabase.shared.map { SettingsRepository(dbQueue: $0.dbQueue) },
-        sender: AppDatabase.shared.map { EmailReportSender(dbQueue: $0.dbQueue) },
+        sender: AppDatabase.shared.map { EmailReportSender(dbQueue: $0.dbQueue, writer: LocalizedReportMail()) },
         stateStore: AppDatabase.shared.map { SchedulerStateStore(dbQueue: $0.dbQueue) }
     )
 
